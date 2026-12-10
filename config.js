@@ -8,7 +8,7 @@ window.ALFON_CONFIG = {
   supabaseKey: 'sb_publishable_gxGHoH5WEEmiJi_OiVVS8Q_z7RGLGe8', // המפתח הציבורי: publishable או anon
 
   // Cloudflare Turnstile > Site Key. ריק = בלי בדיקת "אני לא רובוט" אמיתית (רק בזמן בדיקות)
-  turnstileSiteKey: '',
+  turnstileSiteKey: '0x4AAAAAAGpKo2-oM4TGcwq6',
 
   // להציג כפתור "המשך עם חשבון גוגל"? רק אחרי שהפעלתם את Google ב-Supabase
   googleLogin: false,
