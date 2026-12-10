@@ -112,18 +112,16 @@ function renderFixedAds() {
 }
 
 /* ---------- ראש העמוד ---------- */
-const HERO_ART = [
-  { bg: 'linear-gradient(180deg,#8ec5d6 0%,#d8ecef 60%)', hills: ['#8C9A5B', '#6B7A3C', '#4A5824'] },
-  { bg: 'linear-gradient(180deg,#f3c58b 0%,#f9e6c8 60%)', hills: ['#b08a5f', '#8a6a48', '#5e4a35'] },
-  { bg: 'linear-gradient(180deg,#9fb7d9 0%,#e3ebf5 60%)', hills: ['#7d95b5', '#5b7598', '#3d5576'] }];
+// בלי תמונות מהניהול: רקע כחול לילה עם קווי רכס עדינים וקו זהב
+const HERO_ART = [{ bg: '#1D2B4F', hills: ['#22335C', '#283C69', '#C9A24D'] }];
 const heroCount = () => S.hero.length || HERO_ART.length;
 function heroHtml() {
   const cur = S.heroIdx % heroCount();
   const slides = S.hero.length
     ? S.hero.map((h, i) => `<div class="slide ${i === cur ? 'on' : ''}" style="background-image:url('${esc(h.url)}')"></div>`).join('')
-    : HERO_ART.map((h, i) => `<div class="slide ${i === cur ? 'on' : ''}" style="background:${h.bg}"><svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="${h.hills[0]}" d="M0 160 L180 90 L360 150 L540 70 L760 140 L960 80 L1200 150 V300 H0z"/><path fill="${h.hills[1]}" d="M0 210 L220 140 L430 200 L640 130 L880 200 L1060 150 L1200 190 V300 H0z"/><path fill="${h.hills[2]}" d="M0 260 L260 210 L520 250 L800 205 L1200 250 V300 H0z"/></svg></div>`).join('');
-  return `<section class="hero"><div class="slides" aria-hidden="true">${slides}</div><div class="wrap">
-    <div class="brand"><span class="m">${ic('ridge')}</span><h1 style="font-size:30px">אלפון רכסים</h1><small>הקהילה שלנו, במקום אחד</small></div>
+    : HERO_ART.map((h, i) => `<div class="slide ${i === cur ? 'on' : ''}" style="background:${h.bg}"><svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="${h.hills[0]}" d="M0 170 L180 110 L360 160 L540 90 L760 150 L960 100 L1200 160 V300 H0z"/><path fill="${h.hills[1]}" d="M0 230 L220 170 L430 220 L640 160 L880 220 L1060 180 L1200 215 V300 H0z"/><path fill="none" stroke="${h.hills[2]}" stroke-width="2" d="M0 230 L220 170 L430 220 L640 160 L880 220 L1060 180 L1200 215"/></svg></div>`).join('');
+  return `<section class="hero${S.hero.length ? ' photo' : ''}"><div class="slides" aria-hidden="true">${slides}</div><div class="wrap">
+    <h1 class="hero-title">אלפון רכסים</h1><p class="ask">מה צריך היום?</p>
     <div class="search"><label class="sr" for="hq">חיפוש באלפון</label>${ic('search')}<input id="hq" type="search" placeholder="${paid() ? 'חיפוש שם, משפחה, רחוב או עסק' : 'חיפוש שם, משפחה או עסק'}" value="${esc(S.q)}" autocomplete="off"></div>
     <div class="seg" role="group" aria-label="מה לחפש">${[['all', 'הכל'], ['family', 'משפחות'], ['business', 'עסקים']].map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div>
     ${heroCount() > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: heroCount() }, (_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('')}</div>` : ''}
@@ -131,19 +129,32 @@ function heroHtml() {
 }
 
 /* ---------- עמוד הבית ---------- */
+// חיפושים אחרונים: נשמרים רק במכשיר הזה
+const RKEY = 'alfon_recent';
+function recentList() { try { return JSON.parse(localStorage.getItem(RKEY) || '[]').slice(0, 6); } catch (e) { return []; } }
+function saveRecent(q) {
+  q = (q || '').trim(); if (q.length < 2) return;
+  try { const l = recentList().filter(x => x !== q); l.unshift(q); localStorage.setItem(RKEY, JSON.stringify(l.slice(0, 6))); } catch (e) { }
+}
 function matchBiz(b, nq) { if (!nq) return true; return [b.name, b.role, b.descr, b.address, catName(b.cat)].some(h => norm(h).includes(nq)); }
 function vHome() {
   return `${heroHtml()}<div class="wrap">${AD_A()}<div id="home-results">${homeResults()}</div></div>`;
 }
 function homeResults() {
   const nq = norm(S.q);
-  if (!nq) return `<section class="section" aria-label="פעולות"><div class="section-head"><h2>מה עוד אפשר לעשות</h2></div><div class="quick" style="margin-top:0">
-    <a class="tile" href="#register"><span class="ico">${ic('plus')}</span><span><b>הרשמה</b><span>הוספת המשפחה שלכם</span></span></a>
-    ${S.settings.printReq && S.settings.printReq.enabled ? `<a class="tile" href="#print-request"><span class="ico">${ic('print')}</span><span><b>אלפון מודפס</b><span>הזמנת עותק לבית</span></span></a>` : ''}
-    <a class="tile" href="#business"><span class="ico">${ic('store')}</span><span><b>רישום עסק</b><span>פרסום העסק שלכם</span></span></a>
-    <a class="tile" href="#me"><span class="ico">${ic('user')}</span><span><b>האזור שלי</b><span>עדכון ומחיקת פרטים</span></span></a></div></section>
-  <section class="section" aria-label="תחומים"><div class="section-head"><h2>בעלי מקצוע ועסקים</h2><a class="btn ghost" href="#businesses">כל העסקים</a></div><div class="cats" style="margin-top:0">${CATS.map(([k, l, i]) => `<button type="button" class="cat" data-gocat="${k}">${ic(i)}${l}</button>`).join('')}</div></section>
-  ${S.famTotal ? `<p class="muted small" style="margin-top:24px">${S.famTotal} משפחות באלפון</p>` : ''}`;
+  if (!nq) {
+    const rec = recentList();
+    return `<section class="section" aria-label="מה מחפשים"><div class="tiles">
+    <a class="tile2 main" href="#families">${ic('users')}<span>משפחות</span>${S.famTotal ? `<small>${S.famTotal} באלפון</small>` : ''}</a>
+    ${CATS.filter(c => c[0] !== 'all').map(([k, l, i]) => `<button type="button" class="tile2" data-gocat="${k}">${ic(i)}<span>${l}</span></button>`).join('')}</div>
+    <p style="margin:12px 0 0"><a class="btn ghost" href="#businesses" style="padding:0">כל העסקים</a></p></section>
+  ${rec.length ? `<section class="section" aria-label="חיפושים אחרונים"><div class="section-head"><h2>חיפשת לאחרונה</h2><button type="button" class="btn ghost sm" data-act="clear-recent">ניקוי</button></div><div class="recent">${rec.map(q => `<button type="button" class="pill" data-recent="${esc(q)}">${ic('clock')}${esc(q)}</button>`).join('')}</div></section>` : ''}
+  <section class="section" aria-label="פעולות"><div class="section-head"><h2>מה עוד אפשר לעשות</h2></div><div class="acts-list">
+    <a class="act-row" href="#register">${ic('plus')}<span><b>הרשמת המשפחה</b><span>מצטרפים לאלפון, ובוחרים מה מוצג</span></span></a>
+    <a class="act-row" href="#business">${ic('store')}<span><b>רישום עסק</b><span>שהשכנים ימצאו אתכם</span></span></a>
+    ${S.settings.printReq && S.settings.printReq.enabled ? `<a class="act-row" href="#print-request">${ic('print')}<span><b>אלפון מודפס</b><span>הזמנת עותק הביתה</span></span></a>` : ''}
+    <a class="act-row" href="#me">${ic('user')}<span><b>האזור שלי</b><span>עדכון או מחיקה של הפרטים</span></span></a></div></section>`;
+  }
   const H = S.home;
   const fams = S.homeKind === 'business' ? [] : H.rows;
   const famTotal = S.homeKind === 'business' ? 0 : H.total;
@@ -158,7 +169,7 @@ async function loadHome() {
   const H = S.home, my = ++H.seq;
   if (!norm(S.q) || S.homeKind === 'business') { H.rows = []; H.total = 0; H.loading = false; paintHome(); return; }
   H.loading = true; paintHome();
-  try { const r = await api.searchFamilies({ q: S.q, limit: 6 }); if (my !== H.seq) return; H.rows = r.rows; H.total = r.total; }
+  try { const r = await api.searchFamilies({ q: S.q, limit: 6 }); if (my !== H.seq) return; H.rows = r.rows; H.total = r.total; if (r.total) saveRecent(S.q); }
   catch (e) { if (my !== H.seq) return; H.rows = []; H.total = 0; fail(e); }
   H.loading = false; paintHome();
 }
@@ -866,6 +877,7 @@ document.addEventListener('click', async e => {
   if (d.viewer && api.setDemoViewer) { api.setDemoViewer(d.viewer); await refreshMe(); S.my.loaded = false; await loadMy(); render(); reloadVisible(); return; }
   if (d.homekind) { S.homeKind = d.homekind; render(); loadHome(); return; }
   if (d.gocat) { S.cat = d.gocat; go('businesses'); return; }
+  if (d.recent) { S.q = d.recent; const i = document.getElementById('hq'); if (i) i.value = S.q; loadHome(); return; }
   if (d.cat) { S.cat = d.cat; render(); return; }
   if (d.pvas) { S.pvAs = d.pvas; render(); return; }
   if (d.letter) { S.letter = S.letter === d.letter ? '' : d.letter; document.querySelectorAll('.letters button').forEach(b => b.setAttribute('aria-pressed', b.dataset.letter === S.letter)); loadFams(); return; }
@@ -886,6 +898,7 @@ document.addEventListener('click', async e => {
   if (d.adtoggle) { const x = a.data.ads.find(y => y.id === d.adtoggle); adminDo(() => api.adminUpdate('ads', x.id, { active: !x.active }), 'נשמר').then(loadPublicMedia); return; }
   switch (d.act) {
     case 'clear-home': S.q = ''; S.home.rows = []; render(); document.getElementById('hq').focus(); return;
+    case 'clear-recent': try { localStorage.removeItem(RKEY); } catch (er) { } paintHome(); return;
     case 'clear-all': S.q = ''; S.street = ''; S.letter = ''; if (S.sheet === 'filter') closeSheet(); render(); loadFams(); return;
     case 'retry-fams': loadFams(); return;
     case 'more-fams': loadFams(true); return;
