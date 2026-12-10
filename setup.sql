@@ -498,10 +498,23 @@ create policy "subs admin" on public.subscriptions for all to authenticated usin
 drop policy if exists "log read" on public.audit_log;
 create policy "log read" on public.audit_log for select to authenticated using (public.is_admin());
 
--- פונקציות מנהל: לא נגישות לאורחים
-revoke execute on function public.log_action(text, text) from anon;
-revoke execute on function public.admin_add_subscription(text, date, text) from anon;
-revoke execute on function public.admin_add_admin(text) from anon;
+-- גישה לטבלאות דרך האתר. מה שכל אחד רואה בפועל נקבע בכללים שלמעלה.
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on public.settings, public.ads, public.hero_images to anon;
+grant usage, select on all sequences in schema public to authenticated;
+grant execute on function public.alfon_search(text, text, text, int, int) to anon, authenticated;
+grant execute on function public.alfon_letters() to anon, authenticated;
+grant execute on function public.me_status() to anon, authenticated;
+grant execute on function public.public_businesses() to anon, authenticated;
+
+-- פונקציות מנהל: לא נגישות לאורחים (ובתוכן הן בודקות שוב שזה מנהל)
+revoke execute on function public.log_action(text, text) from public, anon;
+revoke execute on function public.admin_add_subscription(text, date, text) from public, anon;
+revoke execute on function public.admin_add_admin(text) from public, anon;
+grant execute on function public.log_action(text, text) to authenticated;
+grant execute on function public.admin_add_subscription(text, date, text) to authenticated;
+grant execute on function public.admin_add_admin(text) to authenticated;
 
 -- ---------- קבצים: לוגואים, פרסומות ותמונות ----------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

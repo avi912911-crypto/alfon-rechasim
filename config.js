@@ -4,8 +4,8 @@
 // המפתחות כאן ציבוריים מטבעם ומותר שיהיו גלויים. אף פעם לא שמים כאן את המפתח הסודי (secret / service_role).
 window.ALFON_CONFIG = {
   // Supabase > Project Settings > API
-  supabaseUrl: '',
-  supabaseKey: '', // המפתח הציבורי: publishable או anon
+  supabaseUrl: 'https://ufnrfcyyqdoteyukjxsn.supabase.co',
+  supabaseKey: 'sb_publishable_gxGHoH5WEEmiJi_OiVVS8Q_z7RGLGe8', // המפתח הציבורי: publishable או anon
 
   // Cloudflare Turnstile > Site Key. ריק = בלי בדיקת "אני לא רובוט" אמיתית (רק בזמן בדיקות)
   turnstileSiteKey: '',
