@@ -1,0 +1,1043 @@
+/* אלפון רכסים: המסכים והפעולות. הנתונים מגיעים מ-api.js */
+const api = window.AlfonAPI;
+const CFG = window.ALFON_CONFIG || {};
+const ic = (n, extra = '') => `<svg class="i" ${extra} aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const STREETS = ['האלה', 'הארז', 'הברוש', 'הגפן', 'הדקל', 'הזית', 'החרוב', 'התאנה', 'השקד', 'הרימון'];
+const CATS = [['pro', 'בעלי מקצוע', 'wrench'], ['food', 'מזון', 'cart'], ['books', 'ספרים ויודאיקה', 'book'], ['pc', 'מחשבים', 'monitor'], ['move', 'הובלות', 'truck'], ['edu', 'חינוך', 'pencil'], ['car', 'רכב', 'car'], ['other', 'שונות', 'store'], ['all', 'כל התחומים', 'grid']];
+const catName = k => (CATS.find(c => c[0] === k) || CATS[7])[1];
+const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 6, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
+const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
+const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', logo: null, errors: {}, agree: false, done: false, busy: false });
+
+const S = {
+  view: 'home', me: { kind: 'guest', real: false, email: '' }, q: '', homeKind: 'all', street: '', letter: '', cat: 'all', bq: '', sheet: false,
+  heroIdx: 0, adIdx: 0, pvAs: 'human',
+  fam: { rows: [], total: 0, loading: true, err: '', seq: 0 }, home: { rows: [], total: 0, loading: false, seq: 0 },
+  letters: [], famTotal: 0, biz: [], ads: [], hero: [], settings: DEF_SETTINGS,
+  streets: { list: STREETS.slice(), src: 'local', status: 'טוען רחובות מהמאגר הרשמי…' },
+  login: { step: 'email', email: '', code: '', err: '', busy: false },
+  reg: EMPTY_REG(), biz2: EMPTY_BIZ(),
+  my: { family: null, loaded: false, confirmDelete: false, deleted: false },
+  preq: { name: '', phone: '', addr: '', copies: 1, errors: {}, done: false, busy: false },
+  admin: { stage: 'loading', email: '', factorId: '', enroll: null, code: '', err: '', busy: false, tab: 'requests', data: null, famQ: '', bizF: 'all', sheet: null, confirm: '', adForm: null, subForm: { email: '', until: '', note: '' }, adminEmail: '', setForm: null }
+};
+
+/* ---------- עזרים ---------- */
+const FIN = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+const norm = s => (s || '').replace(/[֑-ׇ]/g, '').replace(/["'״׳\-.]/g, '').replace(/[ךםןףץ]/g, c => FIN[c]).replace(/[וי]/g, '').trim();
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const dig = p => String(p || '').replace(/\D/g, '');
+const human = () => S.me.kind !== 'guest';
+const paid = () => S.me.kind === 'paid';
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+function hl(text, q) {
+  text = String(text || ''); const t = esc(text); q = (q || '').trim(); if (!q) return t;
+  const i = text.indexOf(q); if (i < 0) return t;
+  return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+}
+function toast(m) { if (!m) return; const t = document.getElementById('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3200); }
+const fail = e => toast(api.friendly(e));
+const err = (m, id) => m ? `<span class="err" id="${id}">${ic('alert')}${esc(m)}</span>` : '';
+const fmtDate = d => d ? new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const fmtTime = d => d ? new Date(d).toLocaleString('he-IL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+const imgOk = f => f && /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 512000;
+const addr = f => f.street ? `${f.street} ${f.num || ''}`.trim() : '';
+
+/* ---------- כרטיס משפחה ---------- */
+// f: רשומה כפי שהשרת שולח (רק מה שמותר לראות)
+function famRec(f, q = '', opt = {}) {
+  const gated = !opt.preview && !human();
+  const as = opt.as || S.me.kind;
+  const a = addr(f);
+  const ph = [['home', 'בית'], ['m1', null], ['m2', null], ['fax', 'פקס']].filter(([k]) => f[k]).map(([k, l]) => [l || f[k + 'n'] || 'נייד', f[k], k === 'fax']);
+  let side = '', lines = '';
+  if (gated) {
+    side = `<button type="button" class="gate-btn" data-act="human">${ic('eye')}הצגת פרטים</button>`;
+  } else {
+    const main = ph.find(p => !p[2]);
+    if (main) side = `<a class="call" href="tel:${dig(main[1])}" aria-label="חיוג למשפחת ${esc(f.last)}, ${esc(main[1])}">${ic('phone')}<span class="lbl">חיוג</span></a>`;
+    else if (f.locked) side = `<span class="lockline">${ic('lock')}${as === 'human' ? 'לרשומים' : 'לא מוצג'}</span>`;
+    else side = `<span class="lockline">${ic('eye')}טלפון לא מוצג</span>`;
+    const items = ph.map(([l, n, fx]) => fx ? `<span><span class="k">${esc(l)}</span><span class="n">${esc(n)}</span></span>` : `<a href="tel:${dig(n)}"><span class="k">${esc(l)}</span><span class="n">${esc(n)}</span></a>`);
+    if (f.email) items.push(`<a href="mailto:${esc(f.email)}"><span class="k">מייל</span><span class="n">${esc(f.email)}</span></a>`);
+    if (items.length) lines = `<div class="phs">${items.join('')}</div>`;
+  }
+  const adLine = gated ? `<span>הכתובת והטלפונים יוצגו אחרי אימות</span>` : (a ? hl(a, paid() ? q : '') : '<span>כתובת לא מוצגת</span>');
+  return `<div class="rec"><div><div class="nm">משפחת ${hl(f.last, q)}, ${hl(f.first, q)}</div><div class="ad">${ic('pin')}${adLine}</div>${lines}</div><div class="side">${side}</div></div>`;
+}
+
+function bizCard(b, q = '') {
+  const where = b.address ? `${b.address}${/רכסים/.test(b.address) ? '' : ', רכסים'}` : 'רכסים והסביבה';
+  const role = b.role || catName(b.cat);
+  const web = safeUrl(b.web) ? `<a class="btn sm" href="${esc(b.web)}" target="_blank" rel="noopener noreferrer nofollow">${ic('monitor')}לאתר העסק</a>` : '';
+  const wa = /^05/.test(b.phone) ? `<a class="btn sm" href="https://wa.me/972${dig(b.phone).slice(1)}" target="_blank" rel="noopener">${ic('chat')}וואטסאפ</a>` : '';
+  const acts = `<div class="acts"><a class="btn primary sm" href="tel:${dig(b.phone)}">${ic('phone')}${b.sponsored ? 'ליצירת קשר' : 'התקשרו לעסק'}</a>${wa}${web}</div>`;
+  const logo = b.logo_url ? `<div class="ad-logo has-img"><img src="${esc(b.logo_url)}" alt="" loading="lazy"></div>` : `<div class="ad-logo" aria-hidden="true">${esc(b.name[0])}</div>`;
+  if (b.sponsored) return `<article class="bcard sponsored">${logo}<span class="adtag">ממומן · עסק מקומי</span><div class="nm">${hl(b.name, q)}</div><p>${esc(b.descr)}</p><div class="where">${ic('pin')}${esc(where)}</div>${acts}</article>`;
+  return `<article class="bcard"><div class="nm">${hl(b.name, q)}</div><div class="role">${hl(role, q)}</div><p>${esc(b.descr)}</p><div class="where">${ic('pin')}${esc(where)}</div>${acts}</article>`;
+}
+
+/* ---------- פרסומות ---------- */
+function pickAd(slot, k) {
+  const list = S.ads.filter(a => (a.slots || []).includes(slot));
+  return list.length ? list[(S.adIdx + k) % list.length] : null;
+}
+const adHref = x => safeUrl(x.link) || (x.phone ? `tel:${dig(x.phone)}` : '');
+function adImg(x, cls, tag) {
+  const h = adHref(x);
+  const inner = `<img src="${esc(x.image_url)}" alt="${esc(x.name)}${x.line ? ' · ' + esc(x.line) : ''}" loading="lazy"><span class="adtag ontop">פרסומת${tag ? ' · ' + tag : ''}</span>`;
+  return h ? `<a class="${cls} ad-img" href="${esc(h)}" ${/^https?:/.test(h) ? 'target="_blank" rel="noopener sponsored"' : ''} aria-label="פרסומת: ${esc(x.name)}">${inner}</a>` : `<aside class="${cls} ad-img" aria-label="פרסומת">${inner}</aside>`;
+}
+const phoneBtn = (x, label) => x.phone ? `<a class="btn sm" href="tel:${dig(x.phone)}">${ic('phone')}${esc(label || x.phone)}</a>` : (safeUrl(x.link) ? `<a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener sponsored">לפרטים</a>` : '');
+const AD_A = () => { const x = pickAd('A', 0); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-a', 'A'); return `<aside class="ad-a" aria-label="פרסומת"><div class="ad-logo" aria-hidden="true">${esc(x.name[0])}</div><div><span class="adtag">פרסומת</span><div class="t">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div></div>${phoneBtn(x)}</aside>`; };
+const AD_B = () => { const x = pickAd('B', 1); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-b', ''); return `<aside class="ad-b" aria-label="פרסומת"><span class="adtag">פרסומת</span><div class="big">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div>${phoneBtn(x, 'התקשרו')}</aside>`; };
+const AD_C = n => { const l = S.ads.filter(a => (a.slots || []).includes('C')); if (!l.length) return ''; const x = l[(n + S.adIdx) % l.length]; if (x.image_url) return adImg(x, 'ad-c', ''); return `<aside class="ad-c" aria-label="פרסומת"><div><span class="adtag">פרסומת</span><div><b>${esc(x.name)}</b> · ${esc(x.line)}</div></div>${phoneBtn(x)}</aside>`; };
+function renderFixedAds() {
+  const hide = S.view === 'admin-panel';
+  const side = (id, x) => {
+    const el = document.getElementById(id);
+    if (!x || hide) { el.hidden = true; return; }
+    el.hidden = false; const h = adHref(x); el.href = h || '#businesses';
+    if (/^https?:/.test(h)) { el.target = '_blank'; el.rel = 'noopener sponsored'; } else { el.removeAttribute('target'); }
+    el.classList.toggle('ad-img', !!x.image_url);
+    el.innerHTML = x.image_url ? `<img src="${esc(x.image_url)}" alt="${esc(x.name)}"><span class="adtag ontop">פרסומת</span>`
+      : `<span class="adtag">פרסומת</span><div class="ad-logo" aria-hidden="true">${esc(x.name[0])}</div><div class="big">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div>${x.phone ? `<span class="btn sm primary">${ic('phone')}${esc(x.phone)}</span>` : ''}`;
+  };
+  side('side-r', pickAd('side', 0)); side('side-l', pickAd('side', 1));
+  const d = pickAd('D', 3), el = document.getElementById('ad-d');
+  document.body.classList.toggle('has-ad-d', !!d && !hide);
+  if (!d || hide) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = d.image_url ? `<div class="wrap">${adImg(d, 'ad-d-img', '')}</div>` : `<div class="wrap"><div><span class="adtag">פרסומת</span> <span class="t">${esc(d.name)}</span> <span class="muted small">· ${esc(d.line)}</span></div>${phoneBtn(d)}</div>`;
+}
+
+/* ---------- ראש העמוד ---------- */
+const HERO_ART = [
+  { bg: 'linear-gradient(180deg,#8ec5d6 0%,#d8ecef 60%)', hills: ['#8C9A5B', '#6B7A3C', '#4A5824'] },
+  { bg: 'linear-gradient(180deg,#f3c58b 0%,#f9e6c8 60%)', hills: ['#b08a5f', '#8a6a48', '#5e4a35'] },
+  { bg: 'linear-gradient(180deg,#9fb7d9 0%,#e3ebf5 60%)', hills: ['#7d95b5', '#5b7598', '#3d5576'] }];
+const heroCount = () => S.hero.length || HERO_ART.length;
+function heroHtml() {
+  const cur = S.heroIdx % heroCount();
+  const slides = S.hero.length
+    ? S.hero.map((h, i) => `<div class="slide ${i === cur ? 'on' : ''}" style="background-image:url('${esc(h.url)}')"></div>`).join('')
+    : HERO_ART.map((h, i) => `<div class="slide ${i === cur ? 'on' : ''}" style="background:${h.bg}"><svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="${h.hills[0]}" d="M0 160 L180 90 L360 150 L540 70 L760 140 L960 80 L1200 150 V300 H0z"/><path fill="${h.hills[1]}" d="M0 210 L220 140 L430 200 L640 130 L880 200 L1060 150 L1200 190 V300 H0z"/><path fill="${h.hills[2]}" d="M0 260 L260 210 L520 250 L800 205 L1200 250 V300 H0z"/></svg></div>`).join('');
+  return `<section class="hero"><div class="slides" aria-hidden="true">${slides}</div><div class="wrap">
+    <div class="brand"><span class="m">${ic('ridge')}</span><h1 style="font-size:30px">אלפון רכסים</h1><small>הקהילה שלנו, במקום אחד</small></div>
+    <div class="search"><label class="sr" for="hq">חיפוש באלפון</label>${ic('search')}<input id="hq" type="search" placeholder="${paid() ? 'חיפוש שם, משפחה, רחוב או עסק' : 'חיפוש שם, משפחה או עסק'}" value="${esc(S.q)}" autocomplete="off"></div>
+    <div class="seg" role="group" aria-label="מה לחפש">${[['all', 'הכל'], ['family', 'משפחות'], ['business', 'עסקים']].map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div>
+    ${heroCount() > 1 ? `<div class="dots" aria-hidden="true">${Array.from({ length: heroCount() }, (_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+  </div></section>`;
+}
+
+/* ---------- עמוד הבית ---------- */
+function matchBiz(b, nq) { if (!nq) return true; return [b.name, b.role, b.descr, b.address, catName(b.cat)].some(h => norm(h).includes(nq)); }
+function vHome() {
+  return `${heroHtml()}<div class="wrap">${AD_A()}<div id="home-results">${homeResults()}</div></div>`;
+}
+function homeResults() {
+  const nq = norm(S.q);
+  if (!nq) return `<section class="section" aria-label="פעולות"><div class="section-head"><h2>מה עוד אפשר לעשות</h2></div><div class="quick" style="margin-top:0">
+    <a class="tile" href="#register"><span class="ico">${ic('plus')}</span><span><b>הרשמה</b><span>הוספת המשפחה שלכם</span></span></a>
+    ${S.settings.printReq && S.settings.printReq.enabled ? `<a class="tile" href="#print-request"><span class="ico">${ic('print')}</span><span><b>אלפון מודפס</b><span>הזמנת עותק לבית</span></span></a>` : ''}
+    <a class="tile" href="#business"><span class="ico">${ic('store')}</span><span><b>רישום עסק</b><span>פרסום העסק שלכם</span></span></a>
+    <a class="tile" href="#me"><span class="ico">${ic('user')}</span><span><b>האזור שלי</b><span>עדכון ומחיקת פרטים</span></span></a></div></section>
+  <section class="section" aria-label="תחומים"><div class="section-head"><h2>בעלי מקצוע ועסקים</h2><a class="btn ghost" href="#businesses">כל העסקים</a></div><div class="cats" style="margin-top:0">${CATS.map(([k, l, i]) => `<button type="button" class="cat" data-gocat="${k}">${ic(i)}${l}</button>`).join('')}</div></section>
+  ${S.famTotal ? `<p class="muted small" style="margin-top:24px">${S.famTotal} משפחות באלפון</p>` : ''}`;
+  const H = S.home;
+  const fams = S.homeKind === 'business' ? [] : H.rows;
+  const famTotal = S.homeKind === 'business' ? 0 : H.total;
+  const biz = S.homeKind === 'family' ? [] : S.biz.filter(b => matchBiz(b, nq));
+  const total = famTotal + biz.length;
+  if (H.loading && !fams.length && !biz.length) return `<section class="section"><div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
+  return `<section class="section" aria-label="תוצאות"><div class="section-head"><h2>תוצאות</h2><span class="count" aria-live="polite">${total} תוצאות</span></div>${
+    total ? `${human() || !fams.length ? '' : gateBar()}${fams.length ? `<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>${famTotal > fams.length ? `<p><a class="btn ghost" href="#families" data-carry="1">לכל ${famTotal} המשפחות</a></p>` : ''}` : ''}${biz.length ? `<h3 style="margin:24px 0 12px">עסקים</h3><div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>` : ''}`
+      : `<div class="empty">${ic('search')}<b>לא מצאנו את "${esc(S.q)}"</b><span class="muted">אפשר לנסות כתיב אחר, רק שם משפחה, או לחפש בכל הקטגוריות.</span><button type="button" class="btn" data-act="clear-home">ניקוי החיפוש</button></div>`}</section>`;
+}
+async function loadHome() {
+  const H = S.home, my = ++H.seq;
+  if (!norm(S.q) || S.homeKind === 'business') { H.rows = []; H.total = 0; H.loading = false; paintHome(); return; }
+  H.loading = true; paintHome();
+  try { const r = await api.searchFamilies({ q: S.q, limit: 6 }); if (my !== H.seq) return; H.rows = r.rows; H.total = r.total; }
+  catch (e) { if (my !== H.seq) return; H.rows = []; H.total = 0; fail(e); }
+  H.loading = false; paintHome();
+}
+function paintHome() { const el = document.getElementById('home-results'); if (el) el.innerHTML = homeResults(); }
+
+/* ---------- משפחות ---------- */
+function filterControls(prefix) {
+  if (!paid()) return ''; // חיפוש לפי רחוב: רק למנויים. לאחרים האפשרות לא מוצגת בכלל.
+  return `<div class="fgroup"><label class="lbl" for="${prefix}street">רחוב</label><select class="sel" id="${prefix}street" data-filter="street"><option value="">כל הרחובות</option>${S.streets.list.map(s => `<option ${S.street === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><span class="small muted">חיפוש לפי רחוב זמין למנויים.</span></div>`;
+}
+function vFamilies() {
+  const L = 'אבגדהוזחטיכלמנסעפצקרשת'.split(''); const have = new Set(S.letters);
+  return `<div class="wrap page"><div class="page-head"><h1>משפחות</h1><p class="muted" style="margin:0">רשימת המשפחות שנרשמו לאלפון. כל משפחה בחרה מה יוצג.</p></div>
+  <div class="fam">
+    <aside class="filters" aria-label="${paid() ? 'סינון ופרסומת' : 'פרסומת'}">${filterControls('d-')}${AD_B()}</aside>
+    <section aria-label="רשימת המשפחות">
+      <div class="toolbar">
+        <div class="row1"><div class="search"><label class="sr" for="fq">חיפוש משפחה</label>${ic('search')}<input id="fq" type="search" placeholder="${paid() ? 'שם משפחה, שם פרטי או רחוב' : 'שם משפחה או שם פרטי'}" value="${esc(S.q)}" autocomplete="off"></div>${paid() ? `<button type="button" class="btn filter-btn" data-act="open-sheet" aria-haspopup="dialog">${ic('filter')}סינון</button>` : ''}</div>
+        <div class="letters" role="group" aria-label="לפי אות">${L.map(l => `<button type="button" data-letter="${l}" aria-pressed="${S.letter === l}" ${have.size && !have.has(l) ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+        <div class="active-filters" id="active"></div>
+      </div>
+      <div id="fam-list"></div>
+    </section>
+  </div></div>`;
+}
+function gateBar() { return human() ? '' : `<div class="note wait" style="margin-bottom:12px">${ic('shield')}<div><b>כתובות וטלפונים מוצגים אחרי אימות קצר.</b> זה מגן על פרטי התושבים מאיסוף אוטומטי. <button type="button" class="btn sm" data-act="human" style="margin-inline-start:8px">אני לא רובוט</button></div></div>`; }
+function renderFamList() {
+  const el = document.getElementById('fam-list'); if (!el) return;
+  const F = S.fam, act = document.getElementById('active');
+  const chips = [];
+  if (S.q) chips.push(`<button type="button" class="pill x" data-clear="q">"${esc(S.q)}" ${ic('x')}<span class="sr">הסרה</span></button>`);
+  if (S.street) chips.push(`<button type="button" class="pill x" data-clear="street">רחוב ${esc(S.street)} ${ic('x')}<span class="sr">הסרה</span></button>`);
+  if (S.letter) chips.push(`<button type="button" class="pill x" data-clear="letter">אות ${esc(S.letter)} ${ic('x')}<span class="sr">הסרה</span></button>`);
+  act.innerHTML = `<span class="count" aria-live="polite">${F.loading && !F.rows.length ? 'טוען…' : F.total + ' משפחות'}</span>${chips.join('')}${chips.length ? `<button type="button" class="btn ghost sm" data-act="clear-all">ניקוי סינון</button>` : ''}`;
+  if (F.err && !F.rows.length) { el.innerHTML = `<div class="empty">${ic('alert')}<b>${esc(F.err)}</b><button type="button" class="btn" data-act="retry-fams">ניסיון נוסף</button></div>`; return; }
+  if (F.loading && !F.rows.length) { el.innerHTML = `<div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(5)}</div>`; return; }
+  if (!F.rows.length) {
+    el.innerHTML = chips.length ? `<div class="empty">${ic('search')}<b>לא נמצאו משפחות</b><span class="muted">אפשר לנסות כתיב אחר או להסיר את הסינון.</span><button type="button" class="btn" data-act="clear-all">ניקוי סינון</button></div>`
+      : `<div class="empty">${ic('users')}<b>האלפון מתחיל להתמלא</b><span class="muted">עוד אין משפחות שאושרו. אפשר להיות הראשונים.</span><a class="btn primary" href="#register">הרשמת המשפחה</a></div>`;
+    return;
+  }
+  // באנר C: אחרי השורה השלישית, ואחר כך כל 10 שורות
+  let html = gateBar(), open = false, cur = '', row = 0, adN = 0;
+  const close = () => { if (open) { html += '</div>'; open = false; } };
+  F.rows.forEach((f, i) => {
+    const k = f.last[0];
+    if (k !== cur) { close(); html += `<div class="letter-head" id="L-${esc(k)}"><b>${esc(k)}</b></div>`; cur = k; }
+    if (!open) { html += '<div class="list">'; open = true; }
+    html += famRec(f, S.q); row++;
+    if ((row === 3 || (row > 3 && (row - 3) % 10 === 0)) && i < F.rows.length - 1) { const ad = AD_C(adN++); if (ad) { close(); html += ad; } }
+  });
+  close();
+  if (F.rows.length < F.total) html += `<div style="text-align:center;margin-top:16px"><button type="button" class="btn" data-act="more-fams" ${F.loading ? 'disabled' : ''}>${F.loading ? 'טוען…' : `עוד משפחות (${F.total - F.rows.length})`}</button></div>`;
+  el.innerHTML = html;
+}
+async function loadFams(more) {
+  const F = S.fam, my = ++F.seq;
+  F.loading = true; if (!more) { F.rows = []; F.err = ''; } renderFamList();
+  try {
+    const r = await api.searchFamilies({ q: S.q, letter: S.letter, street: S.street, limit: 50, offset: more ? F.rows.length : 0 });
+    if (my !== F.seq) return;
+    F.rows = more ? F.rows.concat(r.rows) : r.rows; F.total = r.total; F.err = '';
+  } catch (e) { if (my !== F.seq) return; F.err = api.friendly(e); if (more) fail(e); }
+  F.loading = false; renderFamList();
+  const g = document.getElementById('sh-go'); if (g) g.textContent = `הצגת ${F.total} תוצאות`;
+}
+function openSheet() {
+  S.sheet = 'filter';
+  document.getElementById('sheet-root').innerHTML = `<div class="sheet-back" data-act="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t"><div class="grab" aria-hidden="true"></div><h2 id="sh-t">סינון</h2>${filterControls('m-')}<div class="foot"><button type="button" class="btn" data-act="clear-all">ניקוי</button><button type="button" class="btn primary" data-act="close-sheet" id="sh-go">הצגת ${S.fam.total} תוצאות</button></div></div>`;
+  const s = document.getElementById('m-street'); if (s) s.focus();
+}
+let sheetReject = null;
+function closeSheet() {
+  S.sheet = false; document.getElementById('sheet-root').innerHTML = '';
+  if (sheetReject) { const r = sheetReject; sheetReject = null; r('cancel'); }
+  const b = document.querySelector('.filter-btn'); if (b) b.focus();
+}
+
+/* ---------- "אני לא רובוט" ---------- */
+let tsLoad = null;
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve();
+  if (tsLoad) return tsLoad;
+  tsLoad = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'; s.async = true;
+    s.onload = () => res(); s.onerror = () => { tsLoad = null; rej(new Error('Failed to fetch')); };
+    document.head.appendChild(s);
+  });
+  return tsLoad;
+}
+// מחזיר אסימון אימות. בלי מפתח Turnstile במצב אמיתי: בלי אימות (רק לבדיקות).
+function getCaptcha() {
+  if (api.live && !CFG.turnstileSiteKey) return Promise.resolve(undefined);
+  return new Promise((resolve, reject) => {
+    S.sheet = 'robot';
+    sheetReject = reject;
+    const done = t => { sheetReject = null; S.sheet = false; document.getElementById('sheet-root').innerHTML = ''; resolve(t); };
+    document.getElementById('sheet-root').innerHTML = `<div class="sheet-back" data-act="close-sheet"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rb-t" style="max-width:520px;margin-inline:auto"><div class="grab" aria-hidden="true"></div><h2 id="rb-t">רק רגע, לפני שממשיכים</h2><p class="muted" style="margin:0">כדי להגן על פרטי התושבים מאיסוף אוטומטי, אנחנו מוודאים שאתם לא רובוט.</p>
+      ${api.live ? `<div id="ts-box" style="min-height:70px"></div><span class="small muted" id="ts-st">טוען בדיקה…</span>` : `<label class="robot"><input type="checkbox" id="robot-cb"><span id="robot-st">אני לא רובוט</span><span class="brandmark">${ic('shield')}<br>דמו</span></label>`}
+      <div class="foot"><button type="button" class="btn" data-act="close-sheet">ביטול</button></div></div>`;
+    if (!api.live) {
+      const cb = document.getElementById('robot-cb'); cb.focus();
+      cb.addEventListener('change', () => { cb.disabled = true; document.getElementById('robot-st').textContent = 'בודק…'; setTimeout(() => done(undefined), 500); });
+      return;
+    }
+    loadTurnstile().then(() => {
+      const st = document.getElementById('ts-st'); if (st) st.textContent = '';
+      window.turnstile.render('#ts-box', { sitekey: CFG.turnstileSiteKey, language: 'he', callback: t => done(t), 'error-callback': () => { const s = document.getElementById('ts-st'); if (s) s.textContent = 'הבדיקה נכשלה. סגרו ונסו שוב.'; } });
+    }).catch(e => { sheetReject = null; S.sheet = false; document.getElementById('sheet-root').innerHTML = ''; reject(e); });
+  });
+}
+async function needHuman() {
+  if (human()) return true;
+  try {
+    const t = await getCaptcha();
+    await api.verifyHuman(t);
+    await refreshMe();
+    toast('אומת. הפרטים מוצגים.');
+    return true;
+  } catch (e) { if (e !== 'cancel') fail(e); return false; }
+}
+
+/* ---------- כניסה ---------- */
+function loginBox(title, sub) {
+  const L = S.login;
+  const body = L.step === 'code'
+    ? `<div class="f"><label for="lg-code">הקוד שקיבלתם במייל</label><input id="lg-code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" dir="ltr" value="${esc(L.code)}" ${L.err ? 'aria-invalid="true" aria-describedby="lg-e"' : ''}>${err(L.err, 'lg-e')}<span class="hint">שלחנו קוד אל <bdi>${esc(L.email)}</bdi>. לא הגיע תוך דקה? בדקו בתיקיית הספאם.</span></div>
+      <div class="actions"><button type="button" class="btn" data-act="lg-back">מייל אחר</button><button type="button" class="btn primary" data-act="lg-verify" ${L.busy ? 'disabled' : ''}>${L.busy ? 'בודק…' : 'כניסה'}</button></div>`
+    : `<div class="f"><label for="lg-email">כתובת מייל</label><input id="lg-email" type="email" dir="ltr" inputmode="email" autocomplete="email" value="${esc(L.email)}" ${L.err ? 'aria-invalid="true" aria-describedby="lg-e"' : ''}>${err(L.err, 'lg-e')}<span class="hint">נשלח אליכם קוד כניסה. בלי סיסמה.</span></div>
+      <div class="actions" style="justify-content:flex-start"><button type="button" class="btn primary" data-act="lg-send" ${L.busy ? 'disabled' : ''}>${L.busy ? 'שולח…' : 'שלחו לי קוד'}</button></div>
+      ${CFG.googleLogin || !api.live ? `<button type="button" class="btn block" data-act="lg-google">המשך עם חשבון גוגל</button>` : ''}`;
+  return `<section class="card" style="max-width:560px" aria-label="כניסה"><div><h2>${title}</h2><p class="muted" style="margin:4px 0 0">${sub}</p></div>${body}</section>`;
+}
+async function loginSend() {
+  const L = S.login; L.email = L.email.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(L.email)) { L.err = 'צריך כתובת מייל מלאה, למשל name@gmail.com'; render(); focusErr(); return; }
+  L.err = ''; L.busy = true; render();
+  try {
+    const t = await getCaptcha();
+    await api.sendEmailCode(L.email, t);
+    L.step = 'code'; L.code = ''; toast(api.live ? 'הקוד נשלח למייל' : 'בדמו: כל קוד של 6 ספרות עובד');
+  } catch (e) { if (e !== 'cancel') L.err = api.friendly(e); }
+  L.busy = false; render(); const c = document.getElementById(L.step === 'code' ? 'lg-code' : 'lg-email'); if (c) c.focus();
+}
+async function loginVerify() {
+  const L = S.login; const code = dig(L.code);
+  if (code.length < 6) { L.err = 'צריך את כל הספרות של הקוד'; render(); focusErr(); return; }
+  L.err = ''; L.busy = true; render();
+  try { await api.verifyEmailCode(L.email, code); await afterLogin(); }
+  catch (e) { L.err = api.friendly(e); L.busy = false; render(); focusErr(); }
+}
+async function afterLogin() {
+  S.login = { step: 'email', email: '', code: '', err: '', busy: false };
+  await refreshMe(); await loadMy();
+  if (S.view === 'register' && S.reg.step === 0) S.reg.step = S.my.family ? -1 : 1;
+  if (S.view === 'business' && S.biz2.step === -2) S.biz2.step = 0;
+  if (S.view === 'admin-panel') { await adminEnter(); return; }
+  toast('נכנסתם בהצלחה'); render(true);
+}
+
+/* ---------- הרשמת משפחה ---------- */
+const VISQ = [['p', 'כולם', 'כל מבקר שעבר אימות "אני לא רובוט"'], ['m', 'רק תושבים רשומים ומאושרים', 'מי שנרשם ואושר על ידי מנהל'], ['h', 'לא להציג', 'הפרט נשמר אצלנו אבל לא מופיע באלפון']];
+function regRow() {
+  const r = S.reg;
+  return { last_name: r.last.trim(), first_name: r.first.trim(), street: r.street.trim(), house_num: String(r.num || '').trim(), home: r.home.trim(), m1: r.m1.trim(), m1_name: r.m1n.trim(), m2: r.m2.trim(), m2_name: r.m2n.trim(), fax: r.fax.trim(), email: r.email.trim(), vis: r.vis, in_print: r.print, print_phones: r.printPhone, wants_updates: r.updates };
+}
+function vRegister() {
+  const r = S.reg, e = r.errors;
+  if (r.done) return `<div class="wrap page" style="max-width:720px"><div class="card">${r.editId
+    ? (r.pendingAgain ? `<div class="note wait">${ic('clock')}<div><b>השינויים נשמרו.</b><br>שיניתם שם או כתובת, ולכן הרשומה תחזור לאלפון אחרי אישור מנהל.</div></div>` : `<div class="note ok">${ic('check')}<div><b>השינויים נשמרו ומופיעים באלפון.</b></div></div>`)
+    : `<div class="note wait">${ic('clock')}<div><b>הבקשה נשלחה וממתינה לאישור מנהל.</b><br>אחד ממנהלי האלפון יבדוק את הפרטים. את מצב הבקשה רואים באזור האישי.</div></div>`}
+    <div class="actions"><a class="btn" href="#home">לעמוד הבית</a><a class="btn primary" href="#me">לאזור שלי</a></div></div></div>`;
+  if (r.step < 0) {
+    if (S.me.real && S.my.loaded && S.my.family && !r.editId) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1>המשפחה שלכם כבר רשומה</h1><p class="muted" style="margin:0">אפשר לעדכן את הפרטים או לבחור מחדש מה מוצג, מהאזור האישי.</p><div class="actions" style="justify-content:flex-start"><a class="btn primary" href="#me">לאזור שלי</a></div></div></div>`;
+    const sample = { last: 'כהן', first: 'יעקב', street: 'הזית', num: '12', m1: '052-0000000', m1n: 'יעקב' };
+    return `<div class="wrap page"><div class="intro"><div><h1>גם המשפחה שלכם באלפון?</h1><p class="lead">מוסיפים את הפרטים פעם אחת, ובוחרים בדיוק מה השכנים יוכלו לראות.</p>
+    <ul class="benefits"><li>${ic('check')}<span>בלי סיסמה. נכנסים עם קוד שנשלח למייל${CFG.googleLogin || !api.live ? ', או עם חשבון גוגל' : ''}.</span></li><li>${ic('check')}<span>לכל פרט בוחרים מי רואה אותו: כולם, רק רשומים, או אף אחד.</span></li><li>${ic('check')}<span>הכתובת נבחרת מרשימת הרחובות הרשמית, ואם הרחוב חסר מקלידים אותו.</span></li><li>${ic('check')}<span>אפשר לשנות או למחוק בכל רגע מהאזור האישי.</span></li></ul>
+    <button type="button" class="btn primary" data-act="reg-start">מתחילים בהרשמה</button></div>
+    <div class="list" aria-hidden="true">${famRec(sample, '', { preview: true, as: 'member' })}</div></div></div>`;
+  }
+  const titles = ['כניסה', 'פרטי המשפחה', 'מי יראה מה', 'אישור ושליחה'];
+  const prog = r.editId ? `<div class="progress"><span class="lbl">עריכת פרטים · ${titles[r.step]}</span></div>` : `<div class="progress"><span class="lbl">שלב ${r.step + 1} מתוך 4 · ${titles[r.step]}</span><div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${r.step + 1}" aria-label="התקדמות ההרשמה"><i style="width:${(r.step + 1) * 25}%"></i></div></div>`;
+  if (r.step === 0) return `<div class="wrap page"><div style="display:grid;gap:16px;max-width:560px">${prog}${loginBox('כניסה', 'כדי שרק אתם תוכלו לעדכן או למחוק את הפרטים בהמשך.')}<div><button type="button" class="btn ghost" data-act="reg-back">חזרה</button></div></div></div>`;
+  let b = '';
+  if (r.step === 1) {
+    const inp = (id, key, label, extra = '') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" data-bind="${key}" value="${esc(r[key])}" ${extra} aria-describedby="${id}-e" ${e[key] ? 'aria-invalid="true"' : ''}>${err(e[key], id + '-e')}</div>`;
+    const streetField = r.manualStreet
+      ? `<div class="f"><label for="r-street">רחוב (הקלדה ידנית)</label><input id="r-street" data-bind="street" value="${esc(r.street)}" aria-describedby="r-street-e" ${e.street ? 'aria-invalid="true"' : ''}>${err(e.street, 'r-street-e')}<button type="button" class="btn ghost sm" data-act="street-list" style="justify-self:start">חזרה לבחירה מהרשימה</button></div>`
+      : `<div class="f"><label for="r-street">רחוב</label><input id="r-street" data-bind="street" list="street-list" value="${esc(r.street)}" autocomplete="off" placeholder="מתחילים להקליד ובוחרים" aria-describedby="r-street-h r-street-e" ${e.street ? 'aria-invalid="true"' : ''}><datalist id="street-list">${S.streets.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist><span class="hint" id="r-street-h">${esc(S.streets.status)}</span>${err(e.street, 'r-street-e')}<button type="button" class="btn ghost sm" data-act="street-manual" style="justify-self:start">הרחוב לא ברשימה? הקלדה ידנית</button></div>`;
+    b = `<h2>פרטי המשפחה</h2>
+    <div class="two">${inp('r-last', 'last', 'שם משפחה', 'maxlength="40"')}${inp('r-first', 'first', 'שם פרטי', 'maxlength="40"')}</div>
+    <div class="two">${streetField}<div class="f"><label for="r-num">מספר בית</label><input id="r-num" data-bind="num" inputmode="numeric" maxlength="10" value="${esc(r.num)}"></div></div>
+    <h3 style="margin-top:8px">טלפונים <span class="hint small muted" style="font-weight:400">(צריך לפחות מספר אחד)</span></h3>${err(e.phones, 'r-phones-e')}
+    <div class="two">${inp('r-home', 'home', 'טלפון בית', 'inputmode="tel" autocomplete="tel" maxlength="20"')}${inp('r-fax', 'fax', 'פקס <span class="hint">(לא חובה)</span>', 'inputmode="tel" maxlength="20"')}</div>
+    <div class="two">${inp('r-m1', 'm1', 'פלאפון 1', 'inputmode="tel" maxlength="20"')}${inp('r-m1n', 'm1n', 'שם בעל פלאפון 1', 'maxlength="30"')}</div>
+    <div class="two">${inp('r-m2', 'm2', 'פלאפון 2 <span class="hint">(לא חובה)</span>', 'inputmode="tel" maxlength="20"')}${inp('r-m2n', 'm2n', 'שם בעל פלאפון 2', 'maxlength="30"')}</div>
+    <div class="f"><label for="r-email">מייל להצגה באלפון <span class="hint">(לא חובה)</span></label><input id="r-email" data-bind="email" type="email" dir="ltr" autocomplete="email" maxlength="100" value="${esc(r.email)}" aria-describedby="r-email-e" ${e.email ? 'aria-invalid="true"' : ''}>${err(e.email, 'r-email-e')}</div>
+    <div class="actions">${r.editId ? '<a class="btn" href="#me">ביטול</a>' : '<button type="button" class="btn" data-act="reg-back">חזרה</button>'}<button type="button" class="btn primary" data-act="to-privacy">המשך</button></div>`;
+  }
+  if (r.step === 2) {
+    const qs = [['addr', 'מי יוכל לראות את הכתובת?', true], ['home', 'מי יוכל לראות את טלפון הבית?', r.home], ['m1', `מי יוכל לראות את פלאפון 1${r.m1n ? ' (' + esc(r.m1n) + ')' : ''}?`, r.m1], ['m2', `מי יוכל לראות את פלאפון 2${r.m2n ? ' (' + esc(r.m2n) + ')' : ''}?`, r.m2], ['fax', 'מי יוכל לראות את הפקס?', r.fax], ['email', 'מי יוכל לראות את המייל?', r.email]].filter(x => x[2]);
+    b = `<h2>מי יראה מה?</h2>${qs.map(([k, q]) => `<fieldset class="privacy-q" style="border:0;margin:0;padding-inline:0"><legend style="font-weight:600;margin-bottom:12px">${q}</legend><div class="choices">${VISQ.map(([v, t, sb]) => `<label class="choice"><input type="radio" name="vis-${k}" value="${v}" data-vis="${k}" ${r.vis[k] === v ? 'checked' : ''}><div><b>${t}</b><span>${sb}</span></div></label>`).join('')}</div></fieldset>`).join('')}
+    <div class="pv-toggle"><button type="button" class="btn block" data-act="toggle-pv" aria-expanded="${r.showPv}">${ic('eye')}כך יראו את הפרטים שלי</button><div ${r.showPv ? '' : 'hidden'} style="margin-top:12px" id="pv-inline"></div></div>
+    <div class="privacy-q" style="border:0"><b>אלפון מודפס</b><label class="check"><input type="checkbox" id="r-print" ${r.print ? 'checked' : ''}><span>לכלול את המשפחה גם באלפון המודפס, שנשלח למי שמזמין אותו</span></label>${r.print ? `<label class="check"><input type="checkbox" id="r-print-phone" ${r.printPhone ? 'checked' : ''}><span>לכלול גם את מספרי הטלפון בהדפסה</span></label>` : ''}<div class="explain">עותק מודפס שכבר נשלח לא ניתן לעדכן או להסיר. שינוי שתעשו ייכנס בהפקה הבאה.</div></div>
+    <div class="actions"><button type="button" class="btn" data-go="1">חזרה</button>${r.editId ? `<button type="button" class="btn primary" data-act="submit-reg" ${r.busy ? 'disabled' : ''}>${r.busy ? 'שומר…' : 'שמירת השינויים'}</button>` : '<button type="button" class="btn primary" data-go="3">המשך</button>'}</div>`;
+  }
+  if (r.step === 3) b = `<h2>אישור ושליחה</h2><div class="policy" tabindex="0" role="region" aria-label="תקציר מדיניות הפרטיות">${policyHtml(true)}</div>
+    <label class="check"><input type="checkbox" id="agree" ${r.agree ? 'checked' : ''}><span><b>קראתי והבנתי את <a href="#privacy" target="_blank">מדיניות הפרטיות</a></b>, ואני מסכים לפרסום הפרטים לפי מה שבחרתי.</span></label>
+    <label class="check"><input type="checkbox" id="updates" ${r.updates ? 'checked' : ''}><span>אשמח לקבל עדכונים קהילתיים במייל (לא חובה)</span></label>
+    <div class="actions"><button type="button" class="btn" data-go="2">חזרה</button><button type="button" class="btn primary" data-act="submit-reg" ${r.agree && !r.busy ? '' : 'disabled'}>${r.busy ? 'שולח…' : 'שליחה לאישור'}</button></div>`;
+  return `<div class="wrap page"><div class="flow"><section class="card" aria-label="הרשמת משפחה">${prog}${b}</section>
+    <aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך זה ייראה באלפון</span><div class="seg" role="group" aria-label="כך רואה" style="justify-self:start">${[['human', 'מבקר'], ['member', 'תושב רשום']].map(([k, l]) => `<button type="button" data-pvas="${k}" aria-pressed="${S.pvAs === k}">${l}</button>`).join('')}</div><div id="pv-side"></div></aside></div></div>`;
+}
+function renderPv() {
+  const r = S.reg;
+  const full = { id: 'pv', last_name: r.last || 'כהן', first_name: r.first || 'יעקב', street: r.street || 'הזית', house_num: r.num || '12', home: r.home, m1: r.m1 || (r.home ? '' : '052-0000000'), m1_name: r.m1n, m2: r.m2, m2_name: r.m2n, fax: r.fax, email: r.email, vis: r.vis };
+  const html = `<div class="list">${famRec(api.shortView(full, S.pvAs), '', { preview: true, as: S.pvAs })}</div>`;
+  const side = document.getElementById('pv-side'); if (side) side.innerHTML = html;
+  const inl = document.getElementById('pv-inline'); if (inl) inl.innerHTML = html;
+}
+function validateReg() {
+  const r = S.reg, er = {};
+  if (!r.last.trim()) er.last = 'צריך למלא שם משפחה';
+  if (!r.first.trim()) er.first = 'צריך למלא שם פרטי';
+  if (!r.street.trim()) er.street = 'צריך לבחור רחוב';
+  else if (!r.manualStreet && S.streets.src === 'official' && !S.streets.list.includes(r.street.trim())) er.street = 'הרחוב לא נמצא ברשימה הרשמית. אפשר לבחור מהרשימה או ללחוץ "הקלדה ידנית"';
+  if (![r.home, r.m1, r.m2].some(x => dig(x).length >= 9)) er.phones = 'צריך למלא לפחות טלפון אחד מלא: בית או פלאפון';
+  ['home', 'm1', 'm2', 'fax'].forEach(k => { if (r[k] && dig(r[k]).length < 9) er[k] = 'המספר לא מלא'; });
+  if (r.m2 && !r.m2n.trim()) er.m2n = 'למי שייך פלאפון 2?';
+  if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim())) er.email = 'כתובת המייל לא תקינה';
+  return er;
+}
+async function submitReg() {
+  const r = S.reg; if (r.busy) return;
+  r.busy = true; render();
+  try {
+    const row = regRow();
+    if (r.editId) { row.id = r.editId; } else { row.policy_version = CFG.policyVersion || ''; }
+    const before = S.my.family;
+    const saved = await api.saveFamily(row);
+    r.pendingAgain = !!(r.editId && before && before.status === 'approved' && saved.status === 'pending');
+    S.my.family = saved; S.my.loaded = true; r.done = true;
+  } catch (e) { fail(e); }
+  r.busy = false; render(true); window.scrollTo({ top: 0 });
+}
+function startEdit() {
+  const f = S.my.family; if (!f) return;
+  S.reg = Object.assign(EMPTY_REG(), { step: 1, editId: f.id, last: f.last_name, first: f.first_name, street: f.street, manualStreet: !!f.street && !S.streets.list.includes(f.street), num: f.house_num, home: f.home, m1: f.m1, m1n: f.m1_name, m2: f.m2, m2n: f.m2_name, fax: f.fax, email: f.email, vis: Object.assign({ addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, f.vis), print: f.in_print, printPhone: f.print_phones, updates: f.wants_updates, agree: true });
+  go('register');
+}
+
+/* ---------- האזור שלי ---------- */
+const FIELDS = [['addr', 'כתובת'], ['home', 'טלפון בית'], ['m1', 'פלאפון 1'], ['m2', 'פלאפון 2'], ['fax', 'פקס'], ['email', 'מייל']];
+const STATUS_HE = { pending: ['wait', 'clock', 'ממתין לאישור מנהל'], approved: ['ok', 'check', 'מאושר ומופיע באלפון'], rejected: ['bad', 'x', 'הבקשה לא אושרה'] };
+async function loadMy() {
+  if (!S.me.real) { S.my = { family: null, loaded: true, confirmDelete: false, deleted: false }; return; }
+  try { S.my.family = await api.myFamily(); } catch (e) { fail(e); }
+  S.my.loaded = true;
+}
+function vMe() {
+  if (!S.me.real) return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">כאן מעדכנים את פרטי המשפחה, בוחרים מה מוצג, או מוחקים את הרשומה.</p></div>${loginBox('כניסה לאזור האישי', 'עם המייל שאיתו נרשמתם.')}</div>`;
+  const m = S.my;
+  const out = `<button type="button" class="btn ghost sm" data-act="logout">יציאה מהחשבון</button>`;
+  if (m.deleted) return `<div class="wrap page" style="max-width:720px"><div class="card"><div class="note ok">${ic('check')}<div><b>הרשומה נמחקה מהאלפון.</b></div></div><div class="actions" style="justify-content:flex-start"><a class="btn" href="#home">לעמוד הבית</a>${out}</div></div></div>`;
+  if (!m.loaded) return `<div class="wrap page"><div class="list" aria-busy="true">${'<div class="skel"><i></i><i></i></div>'.repeat(2)}</div></div>`;
+  const sub = S.me.subUntil ? `<section class="card"><h2>מנוי</h2><p style="margin:0">${ic('check', 'style="vertical-align:-4px;color:var(--ok)"')} חיפוש לפי רחוב פעיל עד ${esc(fmtDate(S.me.subUntil))}.</p></section>`
+    : (S.settings.subLink ? `<section class="card"><h2>חיפוש לפי רחוב</h2><p class="muted" style="margin:0">מנויים יכולים לחפש באלפון גם לפי רחוב${S.settings.subPrice ? `, ב-${esc(S.settings.subPrice)}` : ''}. אחרי התשלום המנוי מופעל על ידי מנהל, לפי המייל שאיתו נכנסתם.</p><div><a class="btn" href="${esc(safeUrl(S.settings.subLink))}" target="_blank" rel="noopener">${ic('lock')}להצטרפות כמנוי</a></div></section>` : '');
+  const f = m.family;
+  if (!f) return `<div class="wrap page" style="max-width:720px"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p></div><div style="display:grid;gap:24px"><section class="card"><h2>המשפחה שלכם עוד לא באלפון</h2><p class="muted" style="margin:0">ההרשמה לוקחת כמה דקות, ואתם בוחרים מה מוצג.</p><div><a class="btn primary" href="#register">הרשמת המשפחה</a></div></section>${sub}<div>${out}</div></div></div>`;
+  const st = STATUS_HE[f.status] || STATUS_HE.pending;
+  const v = Object.assign({ addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, f.vis);
+  return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p></div>
+  <div class="mine"><div style="display:grid;gap:24px;min-width:0">
+    <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>כרטיס המשפחה שלי</h2><span class="status ${st[0]}">${ic(st[1])}${st[2]}</span></div>
+      <dl class="kv"><dt>שם</dt><dd>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</dd><dt>כתובת</dt><dd>${esc(`${f.street} ${f.house_num}`.trim() || '—')}</dd><dt>טלפון בית</dt><dd>${esc(f.home || '—')}</dd><dt>פלאפון 1</dt><dd>${f.m1 ? esc(f.m1) + (f.m1_name ? ' · ' + esc(f.m1_name) : '') : '—'}</dd><dt>פלאפון 2</dt><dd>${f.m2 ? esc(f.m2) + (f.m2_name ? ' · ' + esc(f.m2_name) : '') : '—'}</dd><dt>פקס</dt><dd>${esc(f.fax || '—')}</dd><dt>מייל</dt><dd>${esc(f.email || '—')}</dd><dt>אלפון מודפס</dt><dd>${f.in_print ? (f.print_phones ? 'כלולים, כולל טלפונים' : 'כלולים, בלי טלפונים') : 'לא כלולים'}</dd></dl>
+      <div><button type="button" class="btn" data-act="edit">עריכת פרטים</button></div></section>
+    <section class="card"><h2>מי רואה מה</h2>${FIELDS.map(([k, l]) => `<div class="f"><label for="me-${k}">${l}</label><select id="me-${k}" data-mevis="${k}"><option value="p" ${v[k] === 'p' ? 'selected' : ''}>כולם</option><option value="m" ${v[k] === 'm' ? 'selected' : ''}>רק תושבים רשומים ומאושרים</option><option value="h" ${v[k] === 'h' ? 'selected' : ''}>לא להציג</option></select></div>`).join('')}<span class="small muted">שינוי נשמר מיד.</span></section>
+    ${sub}
+    <section class="card"><h2>הסרה מהאלפון</h2>${m.confirmDelete ? `<div class="note wait">${ic('alert')}<div><b>למחוק את הרשומה לצמיתות?</b> היא תוסר מהאלפון מיד, ואי אפשר לשחזר אותה. עותקים מודפסים שכבר נשלחו לא ישתנו.</div></div><div class="actions" style="justify-content:flex-start"><button type="button" class="btn danger" data-act="do-delete">כן, למחוק</button><button type="button" class="btn" data-act="cancel-delete">ביטול</button></div>` : `<p class="muted" style="margin:0">אפשר להסיר את המשפחה מהאלפון בכל רגע.</p><div><button type="button" class="btn danger" data-act="ask-delete">הסרת הרשומה</button></div>`}</section>
+    <div>${out} <a class="btn ghost sm" href="#privacy">מדיניות הפרטיות</a></div>
+  </div>
+  <aside class="pv-col" style="position:static"><span class="cap">כך רואים אתכם</span><div class="seg" role="group" aria-label="כך רואה" style="justify-self:start">${[['human', 'מבקר'], ['member', 'תושב רשום']].map(([k, l]) => `<button type="button" data-pvas="${k}" aria-pressed="${S.pvAs === k}">${l}</button>`).join('')}</div><div class="list">${famRec(api.shortView(f, S.pvAs), '', { preview: true, as: S.pvAs })}</div></aside></div></div>`;
+}
+
+/* ---------- אלפון מודפס ---------- */
+function vPrintReq() {
+  const P = S.settings.printReq || {}, r = S.preq, e = r.errors;
+  if (!P.enabled) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1>אלפון מודפס</h1><div class="note wait">${ic('clock')}<div><b>ההזמנה סגורה כרגע.</b> נעדכן כשתיפתח הזמנה למהדורה הבאה.</div></div><a class="btn" href="#home">לעמוד הבית</a></div></div>`;
+  const pay = safeUrl(P.payLink);
+  if (r.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1>ההזמנה נקלטה</h1>
+    <div class="summary"><div><span>שם</span><span>${esc(r.name)}</span></div><div><span>כתובת למשלוח</span><span>${esc(r.addr)}</span></div><div><span>עותקים</span><span>${r.copies}</span></div>${P.price ? `<div><span>מחיר</span><span>${esc(P.price)} לעותק</span></div>` : ''}</div>
+    ${P.shipMsg ? `<div class="note ok">${ic('truck')}<div><b>מתי האלפון יישלח?</b><br>${esc(P.shipMsg)}</div></div>` : ''}
+    ${pay ? `<p class="muted" style="margin:0">התשלום מתבצע בדף המאובטח של יופיי. ההזמנה תטופל אחרי שהתשלום יתקבל.</p>` : `<p class="muted" style="margin:0">ניצור איתכם קשר לגבי התשלום.</p>`}
+    <div class="actions"><a class="btn" href="#home">לעמוד הבית</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}לתשלום ביופיי</a>` : ''}</div></div></div>`;
+  return `<div class="wrap page"><div class="flow"><section class="card" aria-label="הזמנת אלפון מודפס"><div><h1>הזמנת אלפון מודפס</h1><p class="muted" style="margin:4px 0 0">עותק מודפס של האלפון, עד הבית.${P.price ? ` ${esc(P.price)} לעותק.` : ''}</p></div>
+    <div class="two"><div class="f"><label for="q-name">שם המזמין</label><input id="q-name" data-qbind="name" maxlength="60" value="${esc(r.name)}" aria-describedby="q-name-e" ${e.name ? 'aria-invalid="true"' : ''}>${err(e.name, 'q-name-e')}</div><div class="f"><label for="q-phone">טלפון</label><input id="q-phone" data-qbind="phone" inputmode="tel" maxlength="20" value="${esc(r.phone)}" aria-describedby="q-phone-e" ${e.phone ? 'aria-invalid="true"' : ''}>${err(e.phone, 'q-phone-e')}</div></div>
+    <div class="two"><div class="f"><label for="q-addr">כתובת למשלוח</label><input id="q-addr" data-qbind="addr" maxlength="120" value="${esc(r.addr)}" aria-describedby="q-addr-e" ${e.addr ? 'aria-invalid="true"' : ''}>${err(e.addr, 'q-addr-e')}</div><div class="f"><label for="q-copies">מספר עותקים</label><select id="q-copies" data-qbind="copies">${[1, 2, 3, 4, 5].map(n => `<option ${+r.copies === n ? 'selected' : ''}>${n}</option>`).join('')}</select></div></div>
+    <div class="explain">${P.shipMsg ? esc(P.shipMsg) + ' ' : ''}האלפון מיועד לשימוש אישי בלבד.</div>
+    <div class="actions"><a class="btn" href="#home">ביטול</a><button type="button" class="btn primary" data-act="preq-next" ${r.busy ? 'disabled' : ''}>${r.busy ? 'שולח…' : 'שליחת ההזמנה'}</button></div></section>
+    <aside class="pv-col"><span class="cap">מה מקבלים</span><div class="card" style="gap:8px"><span>${ic('book', 'style="vertical-align:-4px"')} כל המשפחות שהסכימו להדפסה</span><span>${ic('store', 'style="vertical-align:-4px"')} מדריך עסקים ובעלי מקצוע</span><span>${ic('truck', 'style="vertical-align:-4px"')} משלוח עד הבית ברכסים</span></div></aside></div></div>`;
+}
+
+/* ---------- עסקים ---------- */
+function vBusinesses() {
+  const nq = norm(S.bq); const list = S.biz.filter(b => (S.cat === 'all' || b.cat === S.cat) && matchBiz(b, nq));
+  return `<div class="wrap page"><div class="page-head"><h1>מה מחפשים היום?</h1><p class="muted" style="margin:0">בעלי מקצוע ועסקים מקומיים. כל עסק אושר על ידי מנהלי האלפון.</p></div>
+  <div class="search" style="max-width:760px"><label class="sr" for="bq">חיפוש עסק</label>${ic('search')}<input id="bq" type="search" placeholder="שם עסק או תחום, למשל: חשמלאי" value="${esc(S.bq)}" autocomplete="off"></div>
+  <div class="cats" role="group" aria-label="תחומים">${CATS.map(([k, l, i]) => `<button type="button" class="cat" data-cat="${k}" aria-pressed="${S.cat === k}">${ic(i)}${l}</button>`).join('')}</div>
+  <section class="section" aria-label="עסקים"><div class="section-head"><h2>${S.cat === 'all' ? 'כל העסקים' : esc(catName(S.cat))}</h2><span class="count" aria-live="polite">${list.length} עסקים</span></div>
+  ${list.length ? `<div class="bgrid">${list.map(b => bizCard(b, S.bq)).join('')}</div>` : `<div class="empty">${ic('store')}<b>${S.biz.length ? 'אין עדיין עסקים בתחום הזה' : 'עוד אין עסקים באלפון'}</b><span class="muted">${S.biz.length ? 'אפשר לחפש בכל התחומים.' : 'יש לכם עסק? אפשר להיות הראשונים.'}</span>${S.biz.length ? '<button type="button" class="btn" data-cat="all">כל התחומים</button>' : '<a class="btn primary" href="#business">לרישום עסק</a>'}</div>`}</section>
+  <div class="cta"><div><h3>יש לכם עסק?</h3><p class="muted" style="margin:4px 0 0">העסק שלכם, קרוב יותר לתושבי רכסים.</p></div><a class="btn primary" href="#business">לרישום עסק</a></div></div>`;
+}
+function vBusiness() {
+  const b = S.biz2, e = b.errors, ST = S.settings;
+  const pay = safeUrl(ST.bizPayLink);
+  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h2>הבקשה נשלחה</h2><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח של יופיי. אחרי התשלום מנהל יאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.'}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}לתשלום ביופיי</a>` : ''}</div></div></div>`;
+  const price = ST.bizPrice ? esc(ST.bizPrice) : 'המחיר יימסר בהמשך';
+  const plans = `<div class="plans" role="radiogroup" aria-label="מסלול">
+    <label class="plan"><span class="tier">עסק בסיסי</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="basic" ${b.plan === 'basic' ? 'checked' : ''}><h3>כרטיס רגיל</h3></span><span>שם העסק, תחום, תיאור, טלפון וכתובת.</span><span class="price">${price}</span></label>
+    <label class="plan"><span class="tier">עסק מקודם</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="promoted" ${b.plan === 'promoted' ? 'checked' : ''}><h3>נראות מוגברת</h3></span><span>כרטיס מודגש, לוגו ומיקומים ממומנים.</span><span class="price">${price}</span></label></div>`;
+  if (b.step === -1) return `<div class="wrap page"><div class="intro" style="align-items:start"><div><h1>העסק שלכם, קרוב יותר לתושבי רכסים</h1><p class="lead">רישום בתשלום מאובטח דרך יופיי. העסק עולה לאוויר אחרי אישור מנהל. פתוח גם לעסקים מחוץ לרכסים.</p>
+    <ul class="benefits"><li>${ic('search')}<span>הופעה בחיפוש המקומי של האלפון</span></li><li>${ic('phone')}<span>כרטיס עסק עם פרטי התקשרות וחיוג בלחיצה</span></li><li>${ic('store')}<span>אפשרות למסלול מקודם עם נראות בולטת</span></li></ul></div>
+    <div style="display:grid;gap:16px">${plans}<button type="button" class="btn primary" data-act="biz-start">המשך לפרטי העסק</button></div></div></div>`;
+  if (b.step === -2) return `<div class="wrap page"><div style="display:grid;gap:16px;max-width:560px">${loginBox('כניסה', 'כדי שתוכלו לעדכן את פרטי העסק בהמשך.')}<div><button type="button" class="btn ghost" data-act="biz-back">חזרה</button></div></div></div>`;
+  const titles = ['פרטי העסק', 'יצירת קשר', 'סיכום ושליחה'];
+  const prog = `<div class="progress"><span class="lbl">שלב ${b.step + 1} מתוך 3 · ${titles[b.step]}</span><div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${b.step + 1}" aria-label="התקדמות"><i style="width:${(b.step + 1) * 33.4}%"></i></div></div>`;
+  let body = '';
+  if (b.step === 0) body = `<div class="two"><div class="f"><label for="b-name">שם העסק</label><input id="b-name" data-bbind="name" maxlength="60" value="${esc(b.name)}" aria-describedby="b-name-e" ${e.name ? 'aria-invalid="true"' : ''}>${err(e.name, 'b-name-e')}</div><div class="f"><label for="b-cat">תחום</label><select id="b-cat" data-bbind="cat">${CATS.filter(c => c[0] !== 'all').map(([k, l]) => `<option value="${k}" ${b.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+    <div class="f"><label for="b-desc">תיאור קצר</label><input id="b-desc" data-bbind="desc" maxlength="80" value="${esc(b.desc)}" aria-describedby="b-desc-h"><span class="hint" id="b-desc-h">עד 80 תווים. למשל: תיקונים והתקנות, זמינות בערבים</span></div>
+    ${b.plan === 'promoted' ? `<div class="f"><label for="b-logo">לוגו <span class="hint">(לא חובה)</span></label><input id="b-logo" type="file" accept="image/jpeg,image/png,image/webp" style="padding-top:12px" aria-describedby="b-logo-h b-logo-e"><span class="hint" id="b-logo-h">${b.logo ? 'נבחר: ' + esc(b.logo.name) : 'JPG, PNG או WebP, עד 500KB. ריבועי, לפחות 200×200.'}</span>${err(e.logo, 'b-logo-e')}</div>` : ''}
+    <div class="actions"><button type="button" class="btn" data-act="biz-back">חזרה</button><button type="button" class="btn primary" data-act="biz-next0">המשך</button></div>`;
+  if (b.step === 1) body = `<div class="two"><div class="f"><label for="b-phone">טלפון</label><input id="b-phone" data-bbind="phone" inputmode="tel" maxlength="20" value="${esc(b.phone)}" aria-describedby="b-phone-e" ${e.phone ? 'aria-invalid="true"' : ''}>${err(e.phone, 'b-phone-e')}</div><div class="f"><label for="b-addr">כתובת</label><input id="b-addr" data-bbind="addr" maxlength="80" value="${esc(b.addr)}" aria-describedby="b-addr-h"><span class="hint" id="b-addr-h">אפשר להשאיר ריק אם השירות עד הבית</span></div></div>
+    <div class="f"><label for="b-web">אתר העסק <span class="hint">(לא חובה)</span></label><input id="b-web" data-bbind="web" type="url" dir="ltr" inputmode="url" maxlength="200" placeholder="https://" value="${esc(b.web)}" aria-describedby="b-web-e" ${e.web ? 'aria-invalid="true"' : ''}>${err(e.web, 'b-web-e')}</div>
+    <div class="actions"><button type="button" class="btn" data-bgo="0">חזרה</button><button type="button" class="btn primary" data-act="biz-next1">המשך</button></div>`;
+  if (b.step === 2) body = `<div class="summary"><div><span>מסלול</span><span>${b.plan === 'promoted' ? 'עסק מקודם' : 'עסק בסיסי'}</span></div><div><span>כלול</span><span>${b.plan === 'promoted' ? 'כרטיס מודגש, לוגו, מיקומים ממומנים' : 'כרטיס בחיפוש ובמדור העסקים'}</span></div><div><span>מחיר</span><span>${price}</span></div></div>
+    <div class="f"><label class="check"><input type="checkbox" id="b-agree" ${b.agree ? 'checked' : ''} aria-describedby="b-agree-e"><span><b>קראתי והבנתי את <a href="#privacy" target="_blank">מדיניות הפרטיות</a> ואת תנאי הפרסום</b></span></label>${err(e.agree, 'b-agree-e')}</div>
+    <div class="actions"><button type="button" class="btn" data-bgo="1">חזרה</button><button type="button" class="btn primary" data-act="to-pay" ${b.busy ? 'disabled' : ''}>${b.busy ? 'שולח…' : 'שליחה לאישור'}</button></div>`;
+  return `<div class="wrap page"><div class="flow"><section class="card" aria-label="רישום עסק">${prog}<h2>${titles[b.step]}</h2>${body}</section><aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך ייראה העסק באלפון</span><div id="bpv"></div></aside></div></div>`;
+}
+function renderBpv() {
+  const el = document.getElementById('bpv'); if (!el) return; const b = S.biz2;
+  el.innerHTML = bizCard({ name: b.name || 'שם העסק', cat: b.cat, role: '', descr: b.desc || 'תיאור קצר של העסק', address: b.addr, phone: b.phone || '050-0000000', web: safeUrl(b.web), sponsored: b.plan === 'promoted', logo_url: b.logoUrl || '' });
+}
+async function submitBiz() {
+  const b = S.biz2; if (b.busy) return;
+  if (!b.agree) { b.errors = { agree: 'צריך לסמן "קראתי והבנתי" לפני השליחה' }; render(); document.getElementById('b-agree').focus(); return; }
+  b.busy = true; render();
+  try {
+    await api.submitBusiness({ name: b.name.trim(), cat: b.cat, role: '', descr: b.desc.trim(), address: b.addr.trim(), phone: b.phone.trim(), web: b.web.trim(), plan: b.plan }, b.plan === 'promoted' ? b.logo : null);
+    b.done = true;
+  } catch (e) { fail(e); }
+  b.busy = false; render(true);
+}
+
+/* ---------- מדיניות פרטיות ---------- */
+function policyHtml(short) {
+  const mail = S.settings.contactEmail ? `<bdi>${esc(S.settings.contactEmail)}</bdi>` : 'כתובת המייל של מנהלי האלפון';
+  return `<b>מה נשמר ולמה</b><ul>
+    <li>נשמרים: שם משפחה ושם פרטי, רחוב ומספר בית, טלפון בית, פלאפונים ושמות בעליהם, פקס ומייל אם מסרתם, מה בחרתם להציג, ותאריך ההסכמה.</li>
+    <li>המטרה היחידה היא אלפון קהילתי לתושבי רכסים. הפרטים לא נמכרים ולא נמסרים לאף גורם.</li>
+    <li>מה שסימנתם "כולם" גלוי לכל מבקר שעבר אימות "אני לא רובוט". מה שסימנתם "רק תושבים רשומים" גלוי רק למי שנרשם ואושר.</li>
+    <li>אלפון מודפס: אם בחרתם בכך, הפרטים יופיעו בעותק המודפס. עותק שכבר נשלח לא משתנה.</li>
+    <li>אבטחה: המידע מוצפן בהעברה ובאחסון, הגישה למנהלים עם אימות דו-שלבי, וכל פעולה של מנהל נרשמת ביומן.</li>
+    <li>ספקים: אחסון מאובטח (Supabase), אימות אנושי (Cloudflare), התחברות עם גוגל למי שבוחר בה, ויופיי לסליקת תשלומים. פרטי אשראי לא נשמרים אצלנו.</li>
+    <li>זכויותיכם: לעיין בפרטים, לתקן ולמחוק אותם בכל רגע מהאזור האישי. מחיקה מסירה מהאלפון מיד. לפניות בנושא פרטיות: ${mail}.</li>
+    <li>אסור להעתיק את פרטי האלפון או להשתמש בהם לפרסום או למסחר.</li></ul>${short ? '' : ''}<p class="small muted" style="margin:8px 0 0">נוסח זמני. את המדיניות הסופית צריך לאשר עורך דין בתחום הפרטיות.</p>`;
+}
+function vPrivacy() { return `<div class="wrap page" style="max-width:760px"><div class="page-head"><h1>מדיניות הפרטיות</h1></div><div class="card policy">${policyHtml(false)}</div></div>`; }
+
+/* ================= ניהול ================= */
+const A = () => S.admin;
+async function adminEnter() {
+  const a = A(); a.stage = 'loading'; render();
+  try {
+    const s = await api.adminState();
+    Object.assign(a, { stage: s.stage, email: s.email || '', factorId: s.factorId || '', err: '' });
+    if (s.stage === 'enroll') a.enroll = await api.mfaEnroll();
+    if (s.stage === 'ready') await adminReload();
+  } catch (e) { a.stage = 'error'; a.err = api.friendly(e); }
+  render(true);
+}
+async function adminReload() {
+  try { A().data = await api.adminLoad(); if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings))); }
+  catch (e) { fail(e); }
+}
+async function adminDo(fn, okMsg) {
+  const a = A(); if (a.busy) return; a.busy = true;
+  try { await fn(); await adminReload(); if (okMsg) toast(okMsg); }
+  catch (e) { fail(e); }
+  a.busy = false; a.confirm = ''; render();
+}
+function vAdmin() {
+  const a = A();
+  const head = sub => `<div class="page-head"><span class="small muted">${ic('shield', 'style="width:16px;height:16px;vertical-align:-3px"')} מנהלים מורשים בלבד · אימות דו-שלבי · כל פעולה נרשמת ביומן</span><h1>לוח ניהול</h1>${sub ? `<p class="muted" style="margin:0">${sub}</p>` : ''}</div>`;
+  if (a.stage === 'loading') return `<div class="wrap page">${head()}<div class="list" aria-busy="true">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></div>`;
+  if (a.stage === 'error') return `<div class="wrap page">${head()}<div class="empty">${ic('alert')}<b>${esc(a.err)}</b><button type="button" class="btn" data-act="adm-retry">ניסיון נוסף</button></div></div>`;
+  if (a.stage === 'login') return `<div class="wrap page">${head()}${loginBox('כניסת מנהלים', 'עם המייל שהוגדר כמנהל.')}</div>`;
+  if (a.stage === 'denied') return `<div class="wrap page" style="max-width:720px">${head()}<div class="card"><div class="note wait">${ic('lock')}<div><b>אין לחשבון הזה הרשאת ניהול.</b><br>מחוברים בתור <bdi>${esc(a.email)}</bdi>. מנהל קיים יכול להוסיף אתכם מהלשונית "הגדרות".</div></div><div><button type="button" class="btn" data-act="logout">יציאה מהחשבון</button></div></div></div>`;
+  if (a.stage === 'enroll' || a.stage === 'verify') {
+    const en = a.enroll;
+    return `<div class="wrap page" style="max-width:640px">${head()}<section class="card"><h2>${a.stage === 'enroll' ? 'הפעלת אימות דו-שלבי' : 'אימות דו-שלבי'}</h2>
+      ${a.stage === 'enroll' ? `<p style="margin:0">פעם אחת בלבד: מתקינים בטלפון אפליקציית אימות (Google Authenticator או Microsoft Authenticator), סורקים את הקוד, ומקלידים את 6 הספרות שמופיעות בה.</p>${en && en.qr ? `<div class="qr"><img src="${esc(en.qr)}" alt="קוד לסריקה באפליקציית האימות" width="200" height="200"></div><details><summary>אי אפשר לסרוק?</summary><p class="small">מקלידים באפליקציה את המפתח: <code dir="ltr">${esc(en.secret)}</code></p></details>` : ''}`
+        : `<p style="margin:0">פותחים את אפליקציית האימות בטלפון, ומקלידים את 6 הספרות של "אלפון רכסים".</p>`}
+      <div class="f"><label for="mfa-code">קוד מאפליקציית האימות</label><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" value="${esc(a.code)}" ${a.err ? 'aria-invalid="true" aria-describedby="mfa-e"' : ''}>${err(a.err, 'mfa-e')}</div>
+      <div class="actions"><button type="button" class="btn" data-act="logout">יציאה</button><button type="button" class="btn primary" data-act="mfa-verify" ${a.busy ? 'disabled' : ''}>${a.busy ? 'בודק…' : 'אימות וכניסה'}</button></div></section></div>`;
+  }
+  const d = a.data || { families: [], businesses: [], orders: [], ads: [], hero: [], subs: [], log: [], admins: [] };
+  const pendF = d.families.filter(f => f.status === 'pending'), pendB = d.businesses.filter(b => b.status === 'pending');
+  const newOrders = d.orders.filter(o => o.status === 'new').length;
+  const tabs = [['requests', 'בקשות' + (pendF.length + pendB.length ? ` (${pendF.length + pendB.length})` : '')], ['families', 'משפחות'], ['businesses', 'עסקים'], ['orders', 'אלפון מודפס'], ['ads', 'פרסום ותמונות'], ['settings', 'הגדרות'], ['log', 'יומן']];
+  const kpis = `<div class="kpis"><div class="kpi"><div class="v">${d.families.filter(f => f.status === 'approved').length}</div><div class="k">משפחות באלפון</div></div><div class="kpi"><div class="v">${d.businesses.filter(b => b.status === 'approved').length}</div><div class="k">עסקים פעילים</div></div><div class="kpi ${pendF.length + pendB.length ? 'attn' : ''}"><div class="v">${pendF.length + pendB.length}</div><div class="k">ממתינים לאישור</div></div><div class="kpi ${newOrders ? 'attn' : ''}"><div class="v">${newOrders}</div><div class="k">הזמנות חדשות</div></div></div>`;
+  const body = { requests: admRequests, families: admFamilies, businesses: admBusinesses, orders: admOrders, ads: admAds, settings: admSettings, log: admLog }[a.tab](d, pendF, pendB);
+  return `<div class="wrap page">${head(`מחוברים בתור <bdi>${esc(a.email)}</bdi>${api.live ? '' : ' · מצב דמו'}`)}${kpis}
+    <div class="tabs" role="tablist" aria-label="אזורי ניהול">${tabs.map(([k, l]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${a.tab === k}">${l}</button>`).join('')}</div>
+    <div class="adm-body">${body}</div>
+    <p class="small muted" style="margin-top:24px"><button type="button" class="btn ghost sm" data-act="adm-refresh">${ic('clock')}רענון נתונים</button> <button type="button" class="btn ghost sm" data-act="logout">יציאה</button></p></div>`;
+}
+const stChip = s => ({ pending: `<span class="status wait">${ic('clock')}ממתין</span>`, approved: `<span class="status ok">${ic('check')}מאושר</span>`, rejected: `<span class="status bad">${ic('x')}נדחה</span>`, paused: `<span class="status wait">${ic('clock')}מושהה</span>`, new: `<span class="status wait">${ic('clock')}חדשה</span>`, paid: `<span class="status ok">${ic('check')}שולמה</span>`, sent: `<span class="status ok">${ic('truck')}נשלחה</span>`, cancelled: `<span class="status bad">${ic('x')}בוטלה</span>` }[s] || '');
+const famLine = f => [`${f.street} ${f.house_num}`.trim(), f.m1 || f.home].filter(Boolean).map(esc).join(' · ');
+const delBtn = (key, label = 'מחיקה') => A().confirm === key ? `<button type="button" class="btn danger sm" data-del="${esc(key)}">לחצו שוב למחיקה</button>` : `<button type="button" class="btn sm" data-askdel="${esc(key)}">${label}</button>`;
+function admRequests(d, pendF, pendB) {
+  if (!pendF.length && !pendB.length) return `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות ועסקים חדשים יופיעו כאן לאישור.</span></div>`;
+  return `<div style="display:grid;gap:12px">${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
+  ${pendB.map(b => `<div class="req"><div class="hd"><b>${esc(b.name)}</b><span class="status wait">${ic('clock')}עסק · ${b.plan === 'promoted' ? 'מקודם' : 'בסיסי'}</span></div><div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)}${b.address ? ' · ' + esc(b.address) : ''} · ${esc(fmtTime(b.created_at))}</div><div class="small">${esc(b.descr)}</div><div class="small muted">לפני אישור, ודאו שהתשלום ביופיי התקבל.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button><button type="button" class="btn sm" data-bstatus="rejected" data-id="${b.id}">דחייה</button></div></div>`).join('')}</div>`;
+}
+function admFamilies(d) {
+  const nq = norm(A().famQ);
+  const list = d.families.filter(f => !nq || norm(f.last_name + f.first_name + f.street + f.m1 + f.home).includes(nq));
+  return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>כל המשפחות (${d.families.length})</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-act="fam-new">${ic('plus')}הוספת משפחה</button><button type="button" class="btn sm" data-act="exp-fams">ייצוא לאקסל</button></div></div>
+  <div class="search"><label class="sr" for="adm-fq">חיפוש משפחה</label>${ic('search')}<input id="adm-fq" type="search" placeholder="שם, רחוב או טלפון" value="${esc(A().famQ)}" autocomplete="off"></div>
+  <div class="tbl">${list.slice(0, 300).map(f => `<div class="trow"><div><b>${esc(f.last_name)}, ${esc(f.first_name)}</b><div class="small muted">${famLine(f) || '—'}${f.owner_id ? '' : ' · נוסף על ידי מנהל'}</div></div>${stChip(f.status)}<div class="tacts"><button type="button" class="btn sm" data-fedit="${f.id}">עריכה</button>${delBtn('families:' + f.id)}</div></div>`).join('') || `<p class="muted">לא נמצאו משפחות.</p>`}${list.length > 300 ? `<p class="small muted">מוצגות 300 הראשונות. אפשר לחפש כדי לצמצם.</p>` : ''}</div></section>`;
+}
+function famSheet() {
+  const s = A().sheet; if (!s) return;
+  const f = s.f, e = s.errors || {};
+  const inp = (k, l, extra = '') => `<div class="f"><label for="af-${k}">${l}</label><input id="af-${k}" data-afbind="${k}" value="${esc(f[k])}" ${extra} ${e[k] ? `aria-invalid="true" aria-describedby="af-${k}-e"` : ''}>${err(e[k], `af-${k}-e`)}</div>`;
+  const visSel = k => `<select data-afvis="${k}" aria-label="מי רואה">${[['p', 'כולם'], ['m', 'רשומים'], ['h', 'לא מוצג']].map(([v, l]) => `<option value="${v}" ${f.vis[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  S.sheet = 'fam';
+  document.getElementById('sheet-root').innerHTML = `<div class="sheet-back" data-act="close-sheet"></div><div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="af-t"><div class="grab" aria-hidden="true"></div><h2 id="af-t">${f.id ? 'עריכת משפחה' : 'הוספת משפחה'}</h2>
+    ${f.id ? '' : `<p class="small muted" style="margin:0">משפחה שמנהל מוסיף לא תוכל לערוך בעצמה עד שתירשם באתר. ודאו שיש לכם את הסכמתה לפרסום.</p>`}
+    <div class="two">${inp('last_name', 'שם משפחה', 'maxlength="40"')}${inp('first_name', 'שם פרטי', 'maxlength="40"')}</div>
+    <div class="two">${inp('street', 'רחוב', 'maxlength="60" list="street-list-a"')}<datalist id="street-list-a">${S.streets.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>${inp('house_num', 'מספר בית', 'maxlength="10"')}</div>
+    <div class="two">${inp('home', 'טלפון בית', 'inputmode="tel" maxlength="20"')}${inp('fax', 'פקס', 'inputmode="tel" maxlength="20"')}</div>
+    <div class="two">${inp('m1', 'פלאפון 1', 'inputmode="tel" maxlength="20"')}${inp('m1_name', 'שם בעל פלאפון 1', 'maxlength="30"')}</div>
+    <div class="two">${inp('m2', 'פלאפון 2', 'inputmode="tel" maxlength="20"')}${inp('m2_name', 'שם בעל פלאפון 2', 'maxlength="30"')}</div>
+    ${inp('email', 'מייל', 'type="email" dir="ltr" maxlength="100"')}
+    <div class="visgrid"><b>מי רואה</b>${FIELDS.map(([k, l]) => `<label>${l} ${visSel(k)}</label>`).join('')}</div>
+    <div class="two"><div class="f"><label for="af-status">סטטוס</label><select id="af-status" data-afbind="status">${[['approved', 'מאושר ומופיע'], ['pending', 'ממתין'], ['rejected', 'נדחה']].map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="f"><span class="lbl" style="font-weight:600">אלפון מודפס</span><label class="check"><input type="checkbox" data-afchk="in_print" ${f.in_print ? 'checked' : ''}><span>כלולים בהדפסה</span></label><label class="check"><input type="checkbox" data-afchk="print_phones" ${f.print_phones ? 'checked' : ''}><span>כולל טלפונים</span></label></div></div>
+    <div class="foot"><button type="button" class="btn" data-act="close-sheet">ביטול</button><button type="button" class="btn primary" data-act="fam-save">${f.id ? 'שמירה' : 'הוספה'}</button></div></div>`;
+  const first = document.getElementById(s.focus || 'af-last_name'); if (first) first.focus();
+}
+function openFamSheet(id) {
+  const d = A().data; const src = id ? d.families.find(x => x.id === id) : null;
+  const blank = { last_name: '', first_name: '', street: '', house_num: '', home: '', m1: '', m1_name: '', m2: '', m2_name: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, status: 'approved', in_print: true, print_phones: true };
+  A().sheet = { f: JSON.parse(JSON.stringify(src || blank)), errors: {} };
+  A().sheet.f.vis = Object.assign({}, blank.vis, A().sheet.f.vis);
+  famSheet();
+}
+async function saveFamSheet() {
+  const s = A().sheet, f = s.f, er = {};
+  if (!f.last_name.trim()) er.last_name = 'צריך שם משפחה';
+  if (!f.first_name.trim()) er.first_name = 'צריך שם פרטי';
+  ['home', 'm1', 'm2', 'fax'].forEach(k => { if (f[k] && dig(f[k]).length < 9) er[k] = 'המספר לא מלא'; });
+  s.errors = er; if (Object.keys(er).length) { s.focus = 'af-' + Object.keys(er)[0]; famSheet(); return; }
+  const row = { last_name: f.last_name.trim(), first_name: f.first_name.trim(), street: f.street.trim(), house_num: String(f.house_num || '').trim(), home: f.home.trim(), m1: f.m1.trim(), m1_name: f.m1_name.trim(), m2: f.m2.trim(), m2_name: f.m2_name.trim(), fax: f.fax.trim(), email: f.email.trim(), vis: f.vis, status: f.status, in_print: f.in_print, print_phones: f.print_phones };
+  const id = f.id;
+  S.sheet = false; A().sheet = null; document.getElementById('sheet-root').innerHTML = '';
+  await adminDo(() => id ? api.adminUpdate('families', id, row) : api.adminInsert('families', Object.assign({ owner_id: null, consent_at: new Date().toISOString() }, row)), id ? 'נשמר' : 'המשפחה נוספה');
+}
+function admBusinesses(d) {
+  const F = A().bizF;
+  const list = d.businesses.filter(b => F === 'all' || b.status === F);
+  return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>עסקים (${d.businesses.length})</h2><button type="button" class="btn sm" data-act="exp-biz">ייצוא לאקסל</button></div>
+  <div class="seg" role="group" aria-label="סינון">${[['all', 'הכל'], ['approved', 'מאושרים'], ['pending', 'ממתינים'], ['paused', 'מושהים'], ['rejected', 'נדחו']].map(([k, l]) => `<button type="button" data-bizf="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div>
+  <div class="tbl">${list.map(b => `<div class="trow biz"><div><b>${esc(b.name)}</b> ${b.sponsored ? '<span class="adtag">מקודם</span>' : ''}<div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)} · ${b.plan === 'promoted' ? 'מסלול מקודם' : 'מסלול בסיסי'}</div>
+    <label class="small">שולם עד <input type="date" data-bpaid="${b.id}" value="${esc(b.paid_until || '')}" style="min-height:36px"></label></div>${stChip(b.status)}
+    <div class="tacts">${b.status !== 'approved' ? `<button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button>` : `<button type="button" class="btn sm" data-bstatus="paused" data-id="${b.id}">השהיה</button>`}<button type="button" class="btn sm" data-bsponsor="${b.id}">${b.sponsored ? 'ביטול קידום' : 'קידום'}</button>${delBtn('businesses:' + b.id)}</div></div>`).join('') || '<p class="muted">אין עסקים ברשימה הזו.</p>'}</div></section>`;
+}
+function admOrders(d) {
+  const sf = A().setForm || S.settings, P = sf.printReq || {};
+  return `<div class="admin" style="margin-top:0"><div style="display:grid;gap:24px;min-width:0">
+    <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>הזמנות (${d.orders.length})</h2><button type="button" class="btn sm" data-act="exp-orders">ייצוא לאקסל</button></div>
+    <div class="tbl">${d.orders.map(o => `<div class="trow"><div><b>${esc(o.name)}</b><div class="small muted">${esc(o.phone)} · ${esc(o.address)} · ${o.copies} עותקים · ${esc(fmtTime(o.created_at))}</div></div>
+      <select data-ostatus="${o.id}" aria-label="מצב ההזמנה">${[['new', 'חדשה'], ['paid', 'שולמה'], ['sent', 'נשלחה'], ['cancelled', 'בוטלה']].map(([v, l]) => `<option value="${v}" ${o.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('') || '<p class="muted">עוד אין הזמנות.</p>'}</div></section>
+    <section class="card"><h2>הפקת האלפון המודפס</h2><p class="muted" style="margin:0">רק משפחות מאושרות שהסכימו להדפסה, ורק הפרטים שאישרו. ההדפסה אפשרית רק מכאן.</p>
+      <div class="f"><label for="pr-order">סדר</label><select id="pr-order"><option value="abc">לפי א-ת</option><option value="street">לפי רחובות</option></select></div>
+      <div><button type="button" class="btn primary" data-act="print">${ic('print')}הדפסה / שמירה כ-PDF</button></div></section></div>
+    <section class="card"><h2>הגדרות ההזמנה</h2>
+      <label class="check"><input type="checkbox" data-sfchk="printReq.enabled" ${P.enabled ? 'checked' : ''}><span><b>לאפשר הזמנה של אלפון מודפס באתר</b></span></label>
+      <div class="f"><label for="sf-pp">מחיר לעותק</label><input id="sf-pp" data-sf="printReq.price" value="${esc(P.price)}" placeholder="למשל: 40 ₪"></div>
+      <div class="f"><label for="sf-pl">קישור לתשלום ביופיי</label><input id="sf-pl" data-sf="printReq.payLink" type="url" dir="ltr" value="${esc(P.payLink)}" placeholder="https://"></div>
+      <div class="f"><label for="sf-pm">הודעה מתי האלפון יישלח</label><input id="sf-pm" data-sf="printReq.shipMsg" value="${esc(P.shipMsg)}"><span class="hint">מוצגת למזמין לפני ההזמנה ואחריה.</span></div>
+      <div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section></div>`;
+}
+function admAds(d) {
+  const sf = A().setForm || S.settings;
+  const f = A().adForm || (A().adForm = { name: '', line: '', phone: '', link: '', slots: ['A', 'B', 'C', 'D', 'side'], starts: '', ends: '', file: null, errors: {} });
+  const e = f.errors || {};
+  const SL = [['A', 'A · ראשי בעמוד הבית'], ['B', 'B · בצד רשימת המשפחות'], ['C', 'C · בין השורות'], ['D', 'D · פס תחתון'], ['side', 'צדדים · מסכים רחבים']];
+  return `<div class="admin" style="margin-top:0"><div style="display:grid;gap:24px;min-width:0">
+    <section class="card"><h2>פרסומות פעילות (${d.ads.length})</h2><div>${d.ads.map(x => `<div class="adrow"><div class="thumb">${x.image_url ? `<img src="${esc(x.image_url)}" alt="">` : esc(x.name[0])}</div><div><b>${esc(x.name)}</b><div class="meta">${(x.slots || []).map(s => s === 'side' ? 'צדדים' : s).join(', ')}${x.ends ? ' · עד ' + esc(fmtDate(x.ends)) : ''}</div></div><div class="tacts"><button type="button" class="btn sm" data-adtoggle="${x.id}">${x.active ? 'כיבוי' : 'הפעלה'}</button>${delBtn('ads:' + x.id)}</div></div>`).join('') || '<p class="muted">עוד אין פרסומות. כשאין, האזורים לא מוצגים באתר.</p>'}</div></section>
+    <section class="card"><h2>העלאת פרסומת</h2>
+      <div class="two"><div class="f"><label for="ad-name">שם המפרסם</label><input id="ad-name" data-adf="name" maxlength="60" value="${esc(f.name)}" ${e.name ? 'aria-invalid="true" aria-describedby="ad-name-e"' : ''}>${err(e.name, 'ad-name-e')}</div><div class="f"><label for="ad-phone">טלפון</label><input id="ad-phone" data-adf="phone" inputmode="tel" maxlength="20" value="${esc(f.phone)}"></div></div>
+      <div class="f"><label for="ad-line">שורת טקסט</label><input id="ad-line" data-adf="line" maxlength="120" value="${esc(f.line)}"><span class="hint">מוצגת כשאין תמונה, וגם כתיאור לקוראי מסך.</span></div>
+      <div class="f"><label for="ad-link">קישור <span class="hint">(לא חובה)</span></label><input id="ad-link" data-adf="link" type="url" dir="ltr" maxlength="200" placeholder="https://" value="${esc(f.link)}" ${e.link ? 'aria-invalid="true" aria-describedby="ad-link-e"' : ''}>${err(e.link, 'ad-link-e')}</div>
+      <div class="f"><label for="ad-file">תמונה <span class="hint">(לא חובה)</span></label><input id="ad-file" type="file" accept="image/jpeg,image/png,image/webp" style="padding-top:12px" ${e.file ? 'aria-invalid="true" aria-describedby="ad-file-e"' : ''}>${err(e.file, 'ad-file-e')}${f.file ? `<span class="hint">נבחר: ${esc(f.file.name)}</span>` : ''}</div>
+      <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:8px">איפה להציג</legend>${SL.map(([k, l]) => `<label class="check"><input type="checkbox" data-adslot="${k}" ${f.slots.includes(k) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+      <div class="two"><div class="f"><label for="ad-s">מתאריך <span class="hint">(לא חובה)</span></label><input id="ad-s" type="date" data-adf="starts" value="${esc(f.starts)}"></div><div class="f"><label for="ad-e">עד תאריך <span class="hint">(לא חובה)</span></label><input id="ad-e" type="date" data-adf="ends" value="${esc(f.ends)}"></div></div>
+      <div><button type="button" class="btn primary" data-act="ad-save" ${A().busy ? 'disabled' : ''}>העלאה</button></div></section></div>
+    <div style="display:grid;gap:24px;min-width:0">
+    <section class="card"><h2>קצב החלפה</h2>
+      <div class="f"><label for="sf-ads">החלפת פרסומות כל (שניות)</label><input id="sf-ads" type="number" min="3" max="60" data-sf="adSeconds" value="${esc(sf.adSeconds)}"></div>
+      <div class="f"><label for="sf-hero">החלפת תמונות ראש העמוד כל (שניות)</label><input id="sf-hero" type="number" min="3" max="60" data-sf="heroSeconds" value="${esc(sf.heroSeconds)}"></div>
+      <div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>
+    <section class="card"><h2>תמונות רכסים בראש העמוד</h2>
+      <div class="f"><label for="hero-up">העלאת תמונות</label><input id="hero-up" type="file" accept="image/jpeg,image/webp" multiple style="padding-top:12px"><span class="hint">1920×600, JPG או WebP, עד 500KB לתמונה.</span></div>
+      <div class="hero-grid">${d.hero.map(h => `<div class="hthumb"><img src="${esc(h.url)}" alt="">${delBtn('hero_images:' + h.id, 'הסרה')}</div>`).join('') || '<p class="muted small">אין תמונות. בינתיים מוצג איור של הרים.</p>'}</div></section>
+    <section class="card"><h2>איזה קובץ להעלות</h2><div class="spec">
+      <span>צד ימין / צד שמאל: 160×600 פיקסלים (או 300×600). מוצג רק במסכים רחבים.</span>
+      <span>A, באנר ראשי בעמוד הבית: 970×250.</span>
+      <span>B, בצד רשימת המשפחות: 300×250.</span>
+      <span>C, בין השורות: 728×90.</span>
+      <span>D, פס קבוע בתחתית: 728×90.</span>
+      <span>סוג קובץ: JPG, PNG או WebP, עד 500KB. בלי וידאו ובלי קול.</span></div></section></div></div>`;
+}
+function admSettings(d) {
+  const sf = A().setForm || S.settings, sub = A().subForm;
+  return `<div class="admin" style="margin-top:0"><div style="display:grid;gap:24px;min-width:0">
+    <section class="card"><h2>תשלומים ופרטי קשר</h2>
+      <div class="two"><div class="f"><label for="sf-bp">מחיר רישום עסק</label><input id="sf-bp" data-sf="bizPrice" value="${esc(sf.bizPrice)}" placeholder="למשל: 50 ₪ לחודש"></div><div class="f"><label for="sf-bl">קישור לתשלום עסקים ביופיי</label><input id="sf-bl" data-sf="bizPayLink" type="url" dir="ltr" value="${esc(sf.bizPayLink)}" placeholder="https://"></div></div>
+      <div class="two"><div class="f"><label for="sf-sp">מחיר מנוי (חיפוש לפי רחוב)</label><input id="sf-sp" data-sf="subPrice" value="${esc(sf.subPrice)}"></div><div class="f"><label for="sf-sl">קישור לתשלום מנוי ביופיי</label><input id="sf-sl" data-sf="subLink" type="url" dir="ltr" value="${esc(sf.subLink)}" placeholder="https://"></div></div>
+      <div class="f"><label for="sf-ce">מייל לפניות בנושא פרטיות</label><input id="sf-ce" data-sf="contactEmail" type="email" dir="ltr" value="${esc(sf.contactEmail)}"></div>
+      <div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>
+    <section class="card"><h2>מנויים (${d.subs.length})</h2><p class="muted" style="margin:0">אחרי שמנוי שילם ביופיי, מוסיפים כאן את המייל שאיתו הוא נכנס לאתר.</p>
+      <div class="two"><div class="f"><label for="sub-e">מייל</label><input id="sub-e" data-subf="email" type="email" dir="ltr" value="${esc(sub.email)}"></div><div class="f"><label for="sub-u">בתוקף עד</label><input id="sub-u" data-subf="until" type="date" value="${esc(sub.until)}"></div></div>
+      <div class="f"><label for="sub-n">הערה <span class="hint">(לא חובה)</span></label><input id="sub-n" data-subf="note" maxlength="200" value="${esc(sub.note)}"></div>
+      <div><button type="button" class="btn primary" data-act="sub-add">הוספה או חידוש</button></div>
+      <div class="tbl">${d.subs.map(s => `<div class="trow"><div><b dir="ltr">${esc(s.email)}</b><div class="small muted">עד ${esc(fmtDate(s.until))}${s.note ? ' · ' + esc(s.note) : ''}</div></div>${new Date(s.until) >= new Date(new Date().toDateString()) ? '<span class="status ok">פעיל</span>' : '<span class="status bad">פג</span>'}<div class="tacts">${delBtn('subscriptions:' + s.user_id, 'הסרה')}</div></div>`).join('')}</div></section></div>
+    <section class="card"><h2>מנהלים</h2><p class="muted" style="margin:0">מנהל חדש צריך להיכנס לאתר פעם אחת עם המייל שלו, ואז מוסיפים אותו כאן. בכניסה הבאה הוא יפעיל אימות דו-שלבי.</p>
+      <div class="tbl">${d.admins.map(x => `<div class="trow"><b dir="ltr">${esc(x.email)}</b><span></span><div class="tacts">${x.email === A().email ? '<span class="small muted">זה אתם</span>' : delBtn('admins:' + x.user_id, 'הסרה')}</div></div>`).join('')}</div>
+      <div class="f"><label for="adm-new">מייל של מנהל נוסף</label><input id="adm-new" data-admemail="1" type="email" dir="ltr" value="${esc(A().adminEmail)}"></div>
+      <div><button type="button" class="btn" data-act="admin-add">הוספת מנהל</button></div></section></div>`;
+}
+const LOG_T = { families: 'משפחה', businesses: 'עסק', print_orders: 'הזמנה', settings: 'הגדרות', ads: 'פרסומת', hero_images: 'תמונה', subscriptions: 'מנוי', admins: 'מנהל' };
+const LOG_O = { insert: 'הוספה', update: 'עדכון', delete: 'מחיקה' };
+const LOG_S = { approved: 'מאושר', pending: 'ממתין', rejected: 'נדחה', paused: 'מושהה', new: 'חדשה', paid: 'שולמה', sent: 'נשלחה', cancelled: 'בוטלה' };
+function logText(l) {
+  const [t, o] = String(l.action).split(':');
+  if (LOG_T[t]) return `${LOG_O[o] || o}: ${LOG_T[t]}${l.target && o !== 'delete' ? ' · ' + l.target : ''}${l.details && l.details.status ? ' · ' + (LOG_S[l.details.status] || l.details.status) : ''}`;
+  return l.action + (l.target ? ' · ' + l.target : '');
+}
+function admLog(d) {
+  return `<section class="card"><h2>יומן פעולות</h2><p class="muted small" style="margin:0">200 הפעולות האחרונות של מנהלים. אי אפשר למחוק פעולות מהיומן.</p><ul class="log">${d.log.map(l => `<li><b>${esc(fmtTime(l.at))}</b> · <bdi>${esc(l.actor_email || '')}</bdi> · ${esc(logText(l))}</li>`).join('') || '<li>אין פעולות עדיין.</li>'}</ul></section>`;
+}
+function downloadCSV(name, head, rows) {
+  const cell = v => {
+    v = v == null ? '' : String(v);
+    if (/^0[\d\-]{7,}$/.test(v)) return `="${v}"`; // שומר את האפס בתחילת מספרי טלפון
+    if (/^[=+\-@]/.test(v)) v = "'" + v;
+    return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  };
+  const csv = '﻿' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = `${name}-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  api.logAction('ייצוא לאקסל', name).catch(() => { });
+}
+const VIS_HE = { p: 'כולם', m: 'רשומים', h: 'לא מוצג' };
+function exportFams() {
+  const d = A().data;
+  downloadCSV('משפחות', ['שם משפחה', 'שם פרטי', 'רחוב', 'מספר', 'טלפון בית', 'פלאפון 1', 'שם 1', 'פלאפון 2', 'שם 2', 'פקס', 'מייל', 'סטטוס', 'בהדפסה', 'כתובת מוצגת ל', 'טלפונים מוצגים ל', 'נרשמו', 'הסכמה'],
+    d.families.map(f => [f.last_name, f.first_name, f.street, f.house_num, f.home, f.m1, f.m1_name, f.m2, f.m2_name, f.fax, f.email, LOG_S[f.status] || f.status, f.in_print ? 'כן' : 'לא', VIS_HE[(f.vis || {}).addr], VIS_HE[(f.vis || {}).m1], fmtDate(f.created_at), fmtDate(f.consent_at)]));
+}
+function exportBiz() {
+  downloadCSV('עסקים', ['שם', 'תחום', 'תיאור', 'כתובת', 'טלפון', 'אתר', 'מסלול', 'מקודם', 'סטטוס', 'שולם עד', 'נרשם'],
+    A().data.businesses.map(b => [b.name, catName(b.cat), b.descr, b.address, b.phone, b.web, b.plan === 'promoted' ? 'מקודם' : 'בסיסי', b.sponsored ? 'כן' : 'לא', LOG_S[b.status] || b.status, b.paid_until || '', fmtDate(b.created_at)]));
+}
+function exportOrders() {
+  downloadCSV('הזמנות-אלפון-מודפס', ['שם', 'טלפון', 'כתובת', 'עותקים', 'מצב', 'תאריך'], A().data.orders.map(o => [o.name, o.phone, o.address, o.copies, LOG_S[o.status] || o.status, fmtDate(o.created_at)]));
+}
+function buildPrint(order) {
+  const fams = A().data.families.filter(f => f.status === 'approved' && f.in_print);
+  const key = order === 'street' ? (f => f.street ? 'רחוב ' + f.street : 'בלי כתובת') : (f => f.last_name[0]);
+  const sorted = fams.slice().sort((a, b) => order === 'street' ? ((a.street || 'ת').localeCompare(b.street || 'ת', 'he') || (parseInt(a.house_num) || 0) - (parseInt(b.house_num) || 0)) : (a.last_name.localeCompare(b.last_name, 'he') || a.first_name.localeCompare(b.first_name, 'he')));
+  const g = {}; sorted.forEach(f => { (g[key(f)] = g[key(f)] || []).push(f); });
+  const phones = f => !f.print_phones ? '' : [['home', 'בית'], ['m1', null], ['m2', null], ['fax', 'פקס']].filter(([k]) => f[k] && (f.vis || {})[k] !== 'h').map(([k, l]) => `${l || f[k + '_name'] || 'נייד'} ${f[k]}`).join(' · ');
+  const ad = f => (f.vis || {}).addr === 'h' ? '' : `${f.street} ${f.house_num}`.trim();
+  document.getElementById('print-area').innerHTML = `<h1>אלפון רכסים</h1><div class="pm">הופק ב-${new Date().toLocaleDateString('he-IL')} · ${fams.length} משפחות</div><div class="cols">${Object.keys(g).map(k => `<div class="pl">${esc(k)}</div>${g[k].map(f => `<div class="pr"><span>${esc(f.last_name)}, ${esc(f.first_name)}${ad(f) ? ' · ' + esc(ad(f)) : ''}</span><span>${esc(phones(f))}</span></div>`).join('')}`).join('')}</div><div class="pw">האלפון מיועד לשימוש אישי של תושבי רכסים בלבד. אסור להעתיק אותו או להשתמש בו לפרסום או למסחר.</div>`;
+}
+function setPath(obj, path, val) { const p = path.split('.'); let o = obj; while (p.length > 1) { const k = p.shift(); o = o[k] = o[k] || {}; } o[p[0]] = val; }
+
+/* ================= ניווט ורינדור ================= */
+const VIEWS = { home: vHome, families: vFamilies, businesses: vBusinesses, register: vRegister, business: vBusiness, me: vMe, 'print-request': vPrintReq, 'admin-panel': vAdmin, privacy: vPrivacy };
+const NAVKEY = { home: 'home', families: 'families', businesses: 'businesses', register: 'me', business: 'businesses', me: 'me', 'print-request': 'home', 'admin-panel': '', privacy: '' };
+function render(focus) {
+  const h = location.hash.slice(1); S.view = VIEWS[h] ? h : 'home';
+  const ae = document.activeElement, keepId = !focus && ae && ae.id && document.getElementById('app').contains(ae) ? ae.id : '';
+  let sel = null; try { if (keepId && ae.selectionStart != null) sel = [ae.selectionStart, ae.selectionEnd]; } catch (_) { }
+  document.querySelectorAll('[data-v]').forEach(a => { a.dataset.v === NAVKEY[S.view] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.getElementById('app').innerHTML = VIEWS[S.view]();
+  if (S.view === 'families') renderFamList();
+  if (S.view === 'register') renderPv();
+  if (S.view === 'business') renderBpv();
+  document.querySelectorAll('.demo [data-viewer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.viewer === demoKind()));
+  document.body.classList.toggle('is-admin', S.view === 'admin-panel');
+  renderFixedAds();
+  if (focus) document.getElementById('app').focus({ preventScroll: true });
+  else if (keepId) { const el = document.getElementById(keepId); if (el) { el.focus({ preventScroll: true }); if (sel) try { el.setSelectionRange(sel[0], sel[1]); } catch (_) { } } }
+}
+const demoKind = () => S.me.kind === 'paid' ? 'paid' : S.me.real ? 'member' : 'guest';
+function focusErr() { const el = document.querySelector('[aria-invalid="true"]'); if (el) el.focus(); }
+function go(hash) { if (location.hash === '#' + hash) { onEnter(); render(true); } else location.hash = hash; window.scrollTo({ top: 0 }); }
+function onEnter() {
+  if (S.view === 'families') loadFams();
+  if ((S.view === 'me' || S.view === 'register') && S.me.real && !S.my.loaded) loadMy().then(() => render());
+  if (S.view === 'admin-panel') adminEnter();
+}
+async function refreshMe() {
+  try { S.me = await api.whoami(); } catch (e) { S.me = { kind: 'guest', real: false, email: '' }; }
+  if (!paid()) S.street = '';
+}
+async function reloadVisible() {
+  if (S.view === 'families') loadFams();
+  if (S.view === 'home' && norm(S.q)) loadHome();
+}
+
+let tHome = null, tFam = null;
+document.addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'hq') { S.q = t.value; clearTimeout(tHome); if (!norm(S.q)) { S.home.rows = []; S.home.total = 0; paintHome(); } else tHome = setTimeout(loadHome, 250); }
+  if (t.id === 'fq') { S.q = t.value; clearTimeout(tFam); tFam = setTimeout(() => loadFams(), 300); }
+  if (t.id === 'bq') { S.bq = t.value; render(); }
+  if (t.id === 'adm-fq') { A().famQ = t.value; render(); }
+  if (t.id === 'lg-email') { S.login.email = t.value; }
+  if (t.id === 'lg-code') { S.login.code = t.value; }
+  if (t.id === 'mfa-code') { A().code = t.value; }
+  if (t.dataset.bind) { S.reg[t.dataset.bind] = t.value; renderPv(); }
+  if (t.dataset.bbind) { S.biz2[t.dataset.bbind] = t.value; renderBpv(); }
+  if (t.dataset.qbind) { S.preq[t.dataset.qbind] = t.value; }
+  if (t.dataset.afbind && A().sheet) { A().sheet.f[t.dataset.afbind] = t.value; }
+  if (t.dataset.adf && A().adForm) { A().adForm[t.dataset.adf] = t.value; }
+  if (t.dataset.subf) { A().subForm[t.dataset.subf] = t.value; }
+  if (t.dataset.admemail) { A().adminEmail = t.value; }
+  if (t.dataset.sf && A().setForm) { setPath(A().setForm, t.dataset.sf, t.type === 'number' ? Math.min(60, Math.max(3, +t.value || 8)) : t.value); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.sheet) closeSheet();
+  if (e.key === 'Enter') {
+    if (e.target.id === 'lg-email') { e.preventDefault(); loginSend(); }
+    if (e.target.id === 'lg-code') { e.preventDefault(); loginVerify(); }
+    if (e.target.id === 'mfa-code') { e.preventDefault(); document.querySelector('[data-act="mfa-verify"]').click(); }
+  }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P' || e.key === 'ח') && S.view !== 'admin-panel') { e.preventDefault(); toast('הדפסה מתוך האתר אינה זמינה. אפשר להזמין אלפון מודפס.'); }
+});
+document.addEventListener('change', async e => {
+  const t = e.target, a = A();
+  if (t.dataset.filter === 'street') { S.street = t.value; const d = document.getElementById('d-street'); if (d && d !== t) d.value = t.value; loadFams(); }
+  if (t.dataset.vis) { S.reg.vis[t.dataset.vis] = t.value; renderPv(); }
+  if (t.id === 'r-print') { S.reg.print = t.checked; render(); }
+  if (t.id === 'r-print-phone') S.reg.printPhone = t.checked;
+  if (t.id === 'agree') { S.reg.agree = t.checked; const b = document.querySelector('[data-act="submit-reg"]'); if (b) b.disabled = !t.checked; }
+  if (t.id === 'updates') S.reg.updates = t.checked;
+  if (t.name === 'plan') { S.biz2.plan = t.value; }
+  if (t.dataset.bbind === 'cat') { S.biz2.cat = t.value; renderBpv(); }
+  if (t.id === 'b-agree') S.biz2.agree = t.checked;
+  if (t.id === 'b-logo') {
+    const f = t.files[0]; S.biz2.errors = {};
+    if (f && !imgOk(f)) { S.biz2.logo = null; S.biz2.logoUrl = ''; S.biz2.errors = { logo: 'הקובץ צריך להיות JPG, PNG או WebP, עד 500KB' }; render(); focusErr(); return; }
+    S.biz2.logo = f || null; if (S.biz2.logoUrl) URL.revokeObjectURL(S.biz2.logoUrl); S.biz2.logoUrl = f ? URL.createObjectURL(f) : ''; render();
+  }
+  if (t.dataset.mevis && S.my.family) {
+    const vis = Object.assign({}, S.my.family.vis, { [t.dataset.mevis]: t.value });
+    try { S.my.family = await api.saveFamily({ id: S.my.family.id, vis }); toast('נשמר'); } catch (er) { fail(er); }
+    render();
+  }
+  // ניהול
+  if (t.dataset.afvis && a.sheet) a.sheet.f.vis[t.dataset.afvis] = t.value;
+  if (t.dataset.afchk && a.sheet) a.sheet.f[t.dataset.afchk] = t.checked;
+  if (t.dataset.afbind === 'status' && a.sheet) a.sheet.f.status = t.value;
+  if (t.dataset.sfchk && a.setForm) setPath(a.setForm, t.dataset.sfchk, t.checked);
+  if (t.dataset.ostatus) adminDo(() => api.adminUpdate('print_orders', t.dataset.ostatus, { status: t.value }), 'נשמר');
+  if (t.dataset.bpaid) adminDo(() => api.adminUpdate('businesses', t.dataset.bpaid, { paid_until: t.value || null }), 'נשמר');
+  if (t.dataset.adslot && a.adForm) { const s = new Set(a.adForm.slots); t.checked ? s.add(t.dataset.adslot) : s.delete(t.dataset.adslot); a.adForm.slots = [...s]; }
+  if (t.id === 'ad-file' && a.adForm) {
+    const f = t.files[0]; a.adForm.errors = {};
+    if (f && !imgOk(f)) { a.adForm.file = null; a.adForm.errors = { file: 'הקובץ צריך להיות JPG, PNG או WebP, עד 500KB' }; } else a.adForm.file = f || null;
+    render();
+  }
+  if (t.id === 'hero-up') {
+    const files = [...t.files]; if (!files.length) return;
+    const bad = files.filter(f => !imgOk(f)); if (bad.length) { toast(`${bad.length} קבצים גדולים מדי או מסוג לא נתמך. JPG או WebP, עד 500KB.`); }
+    const okf = files.filter(imgOk); if (!okf.length) return;
+    const base = (a.data.hero || []).length;
+    adminDo(async () => { for (let i = 0; i < okf.length; i++) { const p = await api.upload(okf[i], 'hero'); await api.adminInsert('hero_images', { path: p, sort: base + i }); } }, 'התמונות הועלו').then(loadPublicMedia);
+  }
+});
+document.addEventListener('focusin', e => { if (e.target.matches('input[type=search],input[type=text],input:not([type]),input[inputmode],input[type=email]')) document.body.classList.add('typing'); });
+document.addEventListener('focusout', () => document.body.classList.remove('typing'));
+document.addEventListener('contextmenu', e => { if (e.target.closest('.rec')) e.preventDefault(); });
+document.addEventListener('copy', e => { if (S.view !== 'admin-panel' && getSelection().toString().length > 40) { e.preventDefault(); toast('העתקה מהאלפון אינה זמינה.'); } });
+
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,[data-act="close-sheet"]'); if (!t) return; const d = t.dataset, a = A();
+  if (d.viewer && api.setDemoViewer) { api.setDemoViewer(d.viewer); await refreshMe(); S.my.loaded = false; await loadMy(); render(); reloadVisible(); return; }
+  if (d.homekind) { S.homeKind = d.homekind; render(); loadHome(); return; }
+  if (d.gocat) { S.cat = d.gocat; go('businesses'); return; }
+  if (d.cat) { S.cat = d.cat; render(); return; }
+  if (d.pvas) { S.pvAs = d.pvas; render(); return; }
+  if (d.letter) { S.letter = S.letter === d.letter ? '' : d.letter; document.querySelectorAll('.letters button').forEach(b => b.setAttribute('aria-pressed', b.dataset.letter === S.letter)); loadFams(); return; }
+  if (d.clear) { S[d.clear] = ''; if (d.clear === 'q') { const i = document.getElementById('fq'); if (i) i.value = ''; } if (d.clear === 'street') { const s = document.getElementById('d-street'); if (s) s.value = ''; } if (d.clear === 'letter') document.querySelectorAll('.letters button').forEach(b => b.setAttribute('aria-pressed', 'false')); loadFams(); return; }
+  if (d.atab) { a.tab = d.atab; a.confirm = ''; render(); return; }
+  if (d.bizf) { a.bizF = d.bizf; render(); return; }
+  if (d.askdel) { a.confirm = d.askdel; render(); return; }
+  if (d.del) {
+    const [tbl, id] = d.del.split(':'); const key = (tbl === 'subscriptions' || tbl === 'admins') ? 'user_id' : 'id';
+    const media = tbl === 'ads' ? (a.data.ads.find(x => x.id === id) || {}).image_path : tbl === 'hero_images' ? (a.data.hero.find(x => x.id === id) || {}).path : '';
+    adminDo(async () => { await api.adminDelete(tbl, id, key); if (media) await api.removeMedia(media).catch(() => { }); }, 'נמחק').then(() => { if (tbl === 'ads' || tbl === 'hero_images') loadPublicMedia(); });
+    return;
+  }
+  if (d.fstatus) { adminDo(() => api.adminUpdate('families', d.id, { status: d.fstatus }), d.fstatus === 'approved' ? 'אושר ונוסף לאלפון' : 'הבקשה נדחתה'); return; }
+  if (d.bstatus) { adminDo(() => api.adminUpdate('businesses', d.id, { status: d.bstatus }), d.bstatus === 'approved' ? 'העסק אושר' : 'נשמר').then(loadBiz); return; }
+  if (d.bsponsor) { const b = a.data.businesses.find(x => x.id === d.bsponsor); adminDo(() => api.adminUpdate('businesses', b.id, { sponsored: !b.sponsored }), 'נשמר').then(loadBiz); return; }
+  if (d.fedit) { openFamSheet(d.fedit); return; }
+  if (d.adtoggle) { const x = a.data.ads.find(y => y.id === d.adtoggle); adminDo(() => api.adminUpdate('ads', x.id, { active: !x.active }), 'נשמר').then(loadPublicMedia); return; }
+  switch (d.act) {
+    case 'clear-home': S.q = ''; S.home.rows = []; render(); document.getElementById('hq').focus(); return;
+    case 'clear-all': S.q = ''; S.street = ''; S.letter = ''; if (S.sheet === 'filter') closeSheet(); render(); loadFams(); return;
+    case 'retry-fams': loadFams(); return;
+    case 'more-fams': loadFams(true); return;
+    case 'open-sheet': openSheet(); return;
+    case 'close-sheet': if (S.sheet === 'fam') { a.sheet = null; } closeSheet(); return;
+    case 'human': if (await needHuman()) reloadVisible(); render(); return;
+    case 'lg-send': loginSend(); return;
+    case 'lg-verify': loginVerify(); return;
+    case 'lg-back': S.login.step = 'email'; S.login.err = ''; render(); return;
+    case 'lg-google': try { await api.google(); if (!api.live) await afterLogin(); } catch (er) { fail(er); } return;
+    case 'logout': await api.logout(); await refreshMe(); S.my = { family: null, loaded: true, confirmDelete: false, deleted: false }; S.reg = EMPTY_REG(); a.stage = 'login'; a.data = null; toast('יצאתם מהחשבון'); render(true); reloadVisible(); return;
+    case 'reg-start': S.reg.step = S.me.real ? 1 : 0; S.reg.errors = {}; render(true); return;
+    case 'reg-back': S.reg.step = S.reg.step === 1 && S.me.real ? -1 : S.reg.step - 1; if (S.reg.step === 0 && S.me.real) S.reg.step = -1; render(true); return;
+    case 'street-manual': S.reg.manualStreet = true; render(); document.getElementById('r-street').focus(); return;
+    case 'street-list': S.reg.manualStreet = false; S.reg.street = ''; render(); document.getElementById('r-street').focus(); return;
+    case 'to-privacy': { const er = validateReg(); S.reg.errors = er; if (Object.keys(er).length) { render(); focusErr(); return; } S.reg.step = 2; render(true); window.scrollTo({ top: 0 }); return; }
+    case 'toggle-pv': S.reg.showPv = !S.reg.showPv; render(); return;
+    case 'submit-reg': submitReg(); return;
+    case 'preq-next': {
+      const r = S.preq, er = {};
+      if (!r.name.trim()) er.name = 'צריך למלא שם'; if (dig(r.phone).length < 9) er.phone = 'צריך מספר טלפון מלא'; if (!r.addr.trim()) er.addr = 'צריך כתובת למשלוח';
+      r.errors = er; if (Object.keys(er).length) { render(); focusErr(); return; }
+      if (!(await needHuman())) return;
+      r.busy = true; render();
+      try { await api.submitPrintOrder({ name: r.name.trim(), phone: r.phone.trim(), address: r.addr.trim(), copies: +r.copies || 1 }); r.done = true; } catch (er2) { fail(er2); }
+      r.busy = false; render(true); window.scrollTo({ top: 0 }); return;
+    }
+    case 'biz-start': S.biz2.step = S.me.real ? 0 : -2; render(true); return;
+    case 'biz-back': S.biz2.step = -1; S.biz2.errors = {}; render(true); return;
+    case 'biz-next0': if (!S.biz2.name.trim()) { S.biz2.errors = { name: 'צריך למלא את שם העסק' }; render(); focusErr(); return; } S.biz2.errors = {}; S.biz2.step = 1; render(true); return;
+    case 'biz-next1': if (dig(S.biz2.phone).length < 9) { S.biz2.errors = { phone: 'צריך מספר טלפון מלא' }; render(); focusErr(); return; }
+      if (S.biz2.web && !/^https?:\/\/[^\s.]+\.[^\s]+$/.test(S.biz2.web.trim())) { S.biz2.errors = { web: 'כתובת אתר צריכה להתחיל ב-https://' }; render(); focusErr(); return; } S.biz2.errors = {}; S.biz2.step = 2; render(true); return;
+    case 'to-pay': submitBiz(); return;
+    case 'edit': startEdit(); return;
+    case 'ask-delete': S.my.confirmDelete = true; render(); return;
+    case 'cancel-delete': S.my.confirmDelete = false; render(); return;
+    case 'do-delete': try { await api.deleteFamily(S.my.family.id); S.my.family = null; S.my.deleted = true; S.my.confirmDelete = false; await refreshMe(); } catch (er) { fail(er); } render(true); return;
+    // ניהול
+    case 'adm-retry': adminEnter(); return;
+    case 'adm-refresh': a.busy = true; await adminReload(); a.busy = false; render(); toast('הנתונים עודכנו'); return;
+    case 'mfa-verify': {
+      const code = dig(a.code); if (code.length !== 6) { a.err = 'צריך 6 ספרות'; render(); focusErr(); return; }
+      a.busy = true; a.err = ''; render();
+      try { await api.mfaVerify(a.stage === 'enroll' ? a.enroll.factorId : a.factorId, code); a.code = ''; a.busy = false; await adminEnter(); }
+      catch (er) { a.busy = false; a.err = api.friendly(er); render(); focusErr(); }
+      return;
+    }
+    case 'fam-new': openFamSheet(null); return;
+    case 'fam-save': saveFamSheet(); return;
+    case 'exp-fams': exportFams(); return;
+    case 'exp-biz': exportBiz(); return;
+    case 'exp-orders': exportOrders(); return;
+    case 'save-settings': { const data = JSON.parse(JSON.stringify(a.setForm)); adminDo(() => api.saveSettings(data), 'ההגדרות נשמרו').then(() => { S.settings = data; startTimers(); }); return; }
+    case 'ad-save': {
+      const f = a.adForm, er = {};
+      if (!f.name.trim()) er.name = 'צריך שם מפרסם'; if (f.link && !safeUrl(f.link.trim())) er.link = 'קישור צריך להתחיל ב-https://';
+      if (!f.slots.length) { toast('צריך לבחור לפחות מקום אחד להצגה'); return; }
+      f.errors = er; if (Object.keys(er).length) { render(); focusErr(); return; }
+      adminDo(async () => {
+        const image_path = f.file ? await api.upload(f.file, 'ads') : '';
+        await api.adminInsert('ads', { name: f.name.trim(), line: f.line.trim(), phone: f.phone.trim(), link: f.link.trim(), image_path, slots: f.slots, active: true, starts: f.starts || null, ends: f.ends || null });
+        a.adForm = null;
+      }, 'הפרסומת עלתה').then(loadPublicMedia);
+      return;
+    }
+    case 'sub-add': {
+      const s = a.subForm;
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim()) || !s.until) { toast('צריך מייל תקין ותאריך תוקף'); return; }
+      adminDo(async () => { await api.addSubscription(s.email.trim(), s.until, s.note); a.subForm = { email: '', until: '', note: '' }; }, 'המנוי נשמר');
+      return;
+    }
+    case 'admin-add': {
+      const em = a.adminEmail.trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) { toast('צריך מייל תקין'); return; }
+      adminDo(async () => { await api.addAdmin(em); a.adminEmail = ''; }, 'המנהל נוסף');
+      return;
+    }
+    case 'print': {
+      buildPrint(document.getElementById('pr-order').value);
+      api.logAction('הפקת אלפון מודפס', '').catch(() => { });
+      document.body.classList.add('allow-print'); window.print(); document.body.classList.remove('allow-print'); return;
+    }
+  }
+  if (d.go !== undefined) { S.reg.step = +d.go; S.reg.errors = {}; render(true); window.scrollTo({ top: 0 }); return; }
+  if (d.bgo !== undefined) { S.biz2.step = +d.bgo; S.biz2.errors = {}; render(true); return; }
+});
+document.addEventListener('click', e => { const c = e.target.closest('a[data-carry]'); if (c) { S.letter = ''; S.street = ''; } });
+
+window.addEventListener('hashchange', () => { if (S.sheet) closeSheet(); render(true); onEnter(); window.scrollTo({ top: 0 }); });
+window.addEventListener('offline', () => document.getElementById('offline').hidden = false);
+window.addEventListener('online', () => document.getElementById('offline').hidden = true);
+
+/* ---------- טעינת נתונים ציבוריים ---------- */
+async function loadBiz() { try { S.biz = await api.businesses(); } catch (e) { } if (S.view === 'businesses' || (S.view === 'home' && norm(S.q))) render(); }
+async function loadPublicMedia() {
+  const [ads, hero] = await Promise.allSettled([api.ads(), api.hero()]);
+  if (ads.status === 'fulfilled') S.ads = ads.value;
+  if (hero.status === 'fulfilled') S.hero = hero.value;
+  if (S.view !== 'admin-panel') render(); else renderFixedAds();
+}
+async function loadPublic() {
+  const [st, letters] = await Promise.allSettled([api.settings(), api.letters()]);
+  if (st.status === 'fulfilled') S.settings = Object.assign({}, DEF_SETTINGS, st.value, { printReq: Object.assign({}, DEF_SETTINGS.printReq, (st.value || {}).printReq) });
+  if (letters.status === 'fulfilled') { S.letters = letters.value.letters || []; S.famTotal = letters.value.total || 0; }
+  startTimers();
+  await Promise.allSettled([loadBiz(), loadPublicMedia()]);
+  if (S.view !== 'admin-panel') render();
+}
+
+/* החלפת תמונות ובאנרים לפי ההגדרות */
+function startTimers() {
+  clearInterval(startTimers.h); clearInterval(startTimers.a);
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  startTimers.h = setInterval(() => {
+    const n = heroCount(); if (n < 2) return; S.heroIdx = (S.heroIdx + 1) % n;
+    document.querySelectorAll('.hero .slide').forEach((el, i) => el.classList.toggle('on', i === S.heroIdx));
+    document.querySelectorAll('.hero .dots i').forEach((el, i) => el.classList.toggle('on', i === S.heroIdx));
+  }, Math.max(3, +S.settings.heroSeconds || 6) * 1000);
+  startTimers.a = setInterval(() => {
+    if (S.ads.length < 2) return;
+    S.adIdx = (S.adIdx + 1) % 1000; renderFixedAds();
+    const x = document.querySelector('.ad-a'); if (x) { const n = AD_A(); if (n) x.outerHTML = n; }
+    const y = document.querySelector('.ad-b'); if (y) { const n = AD_B(); if (n) y.outerHTML = n; }
+  }, Math.max(3, +S.settings.adSeconds || 8) * 1000);
+}
+
+/* רחובות רכסים מהמאגר הרשמי: "רשימת רחובות בישראל" (למ"ס) ב-data.gov.il */
+async function loadStreets() {
+  const url = 'https://data.gov.il/api/3/action/datastore_search?resource_id=a7296d1a-f8c9-4b70-96c2-6ebb4352f8e3&limit=1000&q=' + encodeURIComponent(JSON.stringify({ 'שם_ישוב': 'רכסים' }));
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
+    const j = await (await fetch(url, { signal: ctl.signal })).json();
+    const list = [...new Set(j.result.records.filter(r => String(r['שם_ישוב']).trim() === 'רכסים').map(r => String(r['שם_רחוב']).trim()).filter(n => n && n !== 'רכסים'))].sort((a, b) => a.localeCompare(b, 'he'));
+    if (!list.length) throw new Error('empty');
+    S.streets = { list, src: 'official', status: `${list.length} רחובות מהמאגר הרשמי (הלמ"ס, data.gov.il)` };
+  } catch (_) {
+    S.streets = { list: STREETS.slice(), src: 'local', status: 'המאגר הרשמי לא זמין כרגע. מוצגת רשימה חלקית, ואפשר גם להקליד ידנית.' };
+  }
+  if (S.view === 'register' && S.reg.step === 1 && !S.reg.manualStreet) {
+    const dl = document.getElementById('street-list'), h = document.getElementById('r-street-h');
+    if (dl) dl.innerHTML = S.streets.list.map(x => `<option value="${esc(x)}">`).join(''); if (h) h.textContent = S.streets.status;
+  }
+}
+
+/* ---------- הפעלה ---------- */
+(async function boot() {
+  if (!api.live) document.getElementById('demo-bar').hidden = false;
+  if (api.broken) { document.getElementById('app').innerHTML = `<div class="wrap page"><div class="empty">${ic('alert')}<b>לא הצלחנו להתחבר לשרת</b><span class="muted">בדקו את החיבור לאינטרנט ורעננו את הדף.</span></div></div>`; return; }
+  try { await api.init(); } catch (e) { }
+  await refreshMe();
+  const back = sessionStorage.getItem('alfon-after-login');
+  if (back && S.me.real) { sessionStorage.removeItem('alfon-after-login'); history.replaceState(null, '', location.pathname + back); }
+  if (S.me.real) await loadMy();
+  render(); onEnter();
+  loadPublic(); loadStreets();
+})();

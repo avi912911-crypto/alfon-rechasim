@@ -1,0 +1,346 @@
+/* אלפון רכסים: שכבת הנתונים.
+   מצב אמיתי: Supabase (כשממולאים הפרטים ב-config.js).
+   מצב דמו: נתונים לדוגמה בזיכרון, כדי שאפשר יהיה לראות ולבדוק הכל לפני החיבור. */
+(function () {
+  const C = window.ALFON_CONFIG || {};
+  const LIVE = !!(C.supabaseUrl && C.supabaseKey);
+
+  /* ---------- עזרים משותפים ---------- */
+  const FIN = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+  const normKey = s => (s || '').replace(/[֑-ׇ]/g, '').replace(/["'״׳.\s\-]/g, '').replace(/[ךםןףץ]/g, c => FIN[c]).replace(/[וי]/g, '');
+
+  // מה מבקר רואה מתוך רשומת משפחה מלאה. as: human | member | paid
+  function shortView(r, as) {
+    const member = as === 'member' || as === 'paid';
+    const cs = k => { const v = (r.vis || {})[k] || 'h'; return v === 'p' || (v === 'm' && member); };
+    const o = { id: r.id, last: r.last_name, first: r.first_name };
+    if (r.street && cs('addr')) { o.street = r.street; o.num = r.house_num; }
+    ['home', 'm1', 'm2', 'fax', 'email'].forEach(k => { if (r[k] && cs(k)) o[k] = r[k]; });
+    if (o.m1) o.m1n = r.m1_name;
+    if (o.m2) o.m2n = r.m2_name;
+    o.locked = ['home', 'm1', 'm2'].some(k => r[k] && !cs(k));
+    return o;
+  }
+
+  function friendly(e) {
+    if (e === 'cancel') return '';
+    const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
+    if (/rate_limited/.test(m)) return 'יותר מדי חיפושים בזמן קצר. נסו שוב בעוד כמה דקות.';
+    if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה הזמנות היום. אפשר לנסות שוב מחר.';
+    if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
+    if (/not_admin/.test(m)) return 'הפעולה הזו מיועדת למנהלים שעברו אימות דו-שלבי.';
+    if (/duplicate key|unique/i.test(m)) return 'כבר קיימת רשומה כזו.';
+    if (/captcha/i.test(m)) return 'בדיקת "אני לא רובוט" נכשלה. נסו שוב.';
+    if (/expired|invalid.*(otp|token|code)|(otp|token|code).*invalid/i.test(m)) return 'הקוד לא נכון או שפג תוקפו. אפשר לבקש קוד חדש.';
+    if (/Invalid TOTP|mfa|factor/i.test(m)) return 'הקוד מאפליקציית האימות לא נכון. נסו את הקוד העדכני.';
+    if (/rate limit|security purposes|too many/i.test(m)) return 'נשלחו יותר מדי בקשות. נסו שוב בעוד כמה דקות.';
+    if (/payload too large|exceeded the maximum|mime type/i.test(m)) return 'הקובץ גדול מדי או מסוג לא נתמך. JPG, PNG או WebP, עד 500KB.';
+    if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'אין חיבור לשרת. בדקו את האינטרנט ונסו שוב.';
+    if (/check constraint|violates/i.test(m)) return 'אחד הפרטים לא תקין. בדקו את השדות ונסו שוב.';
+    if (/row-level security|permission denied/i.test(m)) return 'אין הרשאה לפעולה הזו.';
+    return 'משהו השתבש. נסו שוב.';
+  }
+
+  /* ================= מצב אמיתי: Supabase ================= */
+  function liveApi() {
+    const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+    });
+    const ok = async p => { const { data, error } = await p; if (error) throw error; return data; };
+    const rpc = (fn, args) => ok(sb.rpc(fn, args || {}));
+    const session = async () => (await sb.auth.getSession()).data.session;
+    const mediaUrl = p => p ? `${C.supabaseUrl}/storage/v1/object/public/media/${p.split('/').map(encodeURIComponent).join('/')}` : '';
+    async function fetchAll(build) { // Supabase מחזיר עד 1000 שורות בכל פעם
+      let out = [], from = 0;
+      for (;;) {
+        const part = await ok(build().range(from, from + 999));
+        out = out.concat(part);
+        if (part.length < 1000) return out;
+        from += 1000;
+      }
+    }
+    const api = {
+      live: true, mediaUrl, shortView,
+      async init() { await sb.auth.getSession(); },
+      async whoami() {
+        const s = await session();
+        if (!s) return { kind: 'guest', real: false, adminUser: false, email: '', subUntil: null };
+        const st = await rpc('me_status');
+        return { kind: st.kind, real: st.real, adminUser: st.admin_user, email: s.user.email || '', subUntil: st.sub_until, userId: s.user.id };
+      },
+      async verifyHuman(token) { const { error } = await sb.auth.signInAnonymously({ options: { captchaToken: token } }); if (error) throw error; },
+      async sendEmailCode(email, token) {
+        const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: true, captchaToken: token } });
+        if (error) throw error;
+      },
+      async verifyEmailCode(email, code) { const { error } = await sb.auth.verifyOtp({ email, token: code, type: 'email' }); if (error) throw error; },
+      async google() {
+        sessionStorage.setItem('alfon-after-login', location.hash || '#home');
+        const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } });
+        if (error) throw error;
+      },
+      async logout() { await sb.auth.signOut(); },
+
+      searchFamilies: o => rpc('alfon_search', { p_q: o.q || '', p_letter: o.letter || '', p_street: o.street || '', p_limit: o.limit || 50, p_offset: o.offset || 0 }),
+      letters: () => rpc('alfon_letters'),
+      businesses: async () => (await rpc('public_businesses')).map(b => ({ ...b, logo_url: mediaUrl(b.logo_path) })),
+      async settings() { const d = await ok(sb.from('settings').select('data').eq('id', 1).maybeSingle()); return d ? d.data : {}; },
+      async ads() {
+        const today = new Date().toISOString().slice(0, 10);
+        const d = await ok(sb.from('ads').select('*').eq('active', true));
+        return d.filter(a => (!a.starts || a.starts <= today) && (!a.ends || a.ends >= today)).map(a => ({ ...a, image_url: mediaUrl(a.image_path) }));
+      },
+      async hero() { const d = await ok(sb.from('hero_images').select('*').order('sort')); return d.map(h => ({ ...h, url: mediaUrl(h.path) })); },
+
+      async myFamily() { const s = await session(); if (!s) return null; return ok(sb.from('families').select('*').eq('owner_id', s.user.id).maybeSingle()); },
+      async saveFamily(row) {
+        if (row.id) { const { id, ...p } = row; return ok(sb.from('families').update(p).eq('id', id).select().single()); }
+        return ok(sb.from('families').insert(row).select().single());
+      },
+      async deleteFamily(id) { await ok(sb.from('families').delete().eq('id', id)); },
+      async upload(file, folder) {
+        const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[file.type] || 'jpg';
+        const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        const { error } = await sb.storage.from('media').upload(path, file, { contentType: file.type, upsert: false });
+        if (error) throw error;
+        return path;
+      },
+      async submitBusiness(row, logo) {
+        if (logo) { const s = await session(); row.logo_path = await api.upload(logo, `logos/${s.user.id}`); }
+        return ok(sb.from('businesses').insert(row).select().single());
+      },
+      submitPrintOrder: row => ok(sb.from('print_orders').insert(row)),
+
+      /* ניהול */
+      async adminState() {
+        const s = await session();
+        if (!s || s.user.is_anonymous) return { stage: 'login' };
+        const st = await rpc('me_status');
+        if (!st.admin_user) return { stage: 'denied', email: s.user.email };
+        const { data: aal } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (aal && aal.currentLevel === 'aal2') return { stage: 'ready', email: s.user.email };
+        const { data: f } = await sb.auth.mfa.listFactors();
+        const totp = ((f && f.totp) || []).find(x => x.status === 'verified');
+        return totp ? { stage: 'verify', factorId: totp.id, email: s.user.email } : { stage: 'enroll', email: s.user.email };
+      },
+      async mfaEnroll() {
+        const { data: f } = await sb.auth.mfa.listFactors();
+        for (const x of ((f && f.all) || []).filter(x => x.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: x.id });
+        const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'אלפון רכסים ' + Date.now() });
+        if (error) throw error;
+        return { factorId: data.id, qr: data.totp.qr_code, secret: data.totp.secret };
+      },
+      async mfaVerify(factorId, code) { const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code }); if (error) throw error; },
+      async adminLoad() {
+        const [families, businesses, orders, ads, hero, subs, log, admins] = await Promise.all([
+          fetchAll(() => sb.from('families').select('*').order('last_name').order('first_name')),
+          fetchAll(() => sb.from('businesses').select('*').order('created_at', { ascending: false })),
+          ok(sb.from('print_orders').select('*').order('created_at', { ascending: false }).limit(1000)),
+          ok(sb.from('ads').select('*').order('created_at', { ascending: false })),
+          ok(sb.from('hero_images').select('*').order('sort')),
+          ok(sb.from('subscriptions').select('*').order('until', { ascending: false })),
+          ok(sb.from('audit_log').select('*').order('at', { ascending: false }).limit(200)),
+          ok(sb.from('admins').select('*'))
+        ]);
+        return {
+          families, orders, subs, log, admins,
+          businesses: businesses.map(b => ({ ...b, logo_url: mediaUrl(b.logo_path) })),
+          ads: ads.map(a => ({ ...a, image_url: mediaUrl(a.image_path) })),
+          hero: hero.map(h => ({ ...h, url: mediaUrl(h.path) }))
+        };
+      },
+      adminInsert: (t, row) => ok(sb.from(t).insert(row).select().single()),
+      adminUpdate: (t, id, patch) => ok(sb.from(t).update(patch).eq('id', id).select().single()),
+      adminDelete: (t, id, key) => ok(sb.from(t).delete().eq(key || 'id', id)),
+      saveSettings: data => ok(sb.from('settings').update({ data }).eq('id', 1)),
+      addSubscription: (email, until, note) => rpc('admin_add_subscription', { p_email: email, p_until: until, p_note: note || '' }),
+      addAdmin: email => rpc('admin_add_admin', { p_email: email }),
+      logAction: (a, t) => rpc('log_action', { p_action: a, p_target: t || '' }),
+      async removeMedia(path) { if (path) await sb.storage.from('media').remove([path]); }
+    };
+    return api;
+  }
+
+  /* ================= מצב דמו ================= */
+  function demoApi() {
+    const D = demoSeed();
+    const me = { kind: 'guest', real: false };
+    const wait = (v, ms = 250) => new Promise(r => setTimeout(() => r(typeof structuredClone === 'function' ? structuredClone(v) : JSON.parse(JSON.stringify(v))), ms));
+    const uid = () => 'd' + Math.random().toString(36).slice(2, 10);
+    const now = () => new Date().toISOString();
+    const log = (action, target) => D.log.unshift({ id: uid(), at: now(), actor_email: 'admin@demo', action, target: target || '', details: {} });
+    const kindNow = () => {
+      if (me.kind === 'paid') return 'paid';
+      if (!me.real) return me.kind;
+      const f = D.families.find(x => x.owner_id === 'me');
+      return f && f.status === 'approved' ? 'member' : 'human';
+    };
+    const fileUrl = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
+    const api = {
+      live: false, shortView, mediaUrl: p => p,
+      async init() {},
+      setDemoViewer(k) { me.kind = k; me.real = k !== 'guest' && k !== 'human'; },
+      async whoami() { return wait({ kind: kindNow(), real: me.real, adminUser: true, email: me.real ? 'demo@example.com' : '', subUntil: me.kind === 'paid' ? '2027-12-31' : null }, 50); },
+      async verifyHuman() { if (me.kind === 'guest') me.kind = 'human'; return wait(true, 400); },
+      async sendEmailCode() { return wait(true, 400); },
+      async verifyEmailCode(email, code) { if (!/^\d{6,8}$/.test(code)) throw new Error('invalid otp'); me.real = true; me.kind = 'member'; return wait(true, 300); },
+      async google() { me.real = true; me.kind = 'member'; return wait(true, 300); },
+      async logout() { me.real = false; me.kind = 'guest'; return wait(true, 100); },
+
+      async searchFamilies(o) {
+        const k = kindNow(), paid = k === 'paid', nq = normKey(o.q);
+        let m = D.families.filter(f => f.status === 'approved')
+          .filter(f => !nq || [f.last_name, f.first_name, f.last_name + f.first_name, f.first_name + f.last_name].concat(paid ? [f.street] : []).some(h => normKey(h).includes(nq)))
+          .filter(f => !o.letter || f.last_name.startsWith(o.letter))
+          .filter(f => !paid || !o.street || f.street === o.street)
+          .sort((a, b) => a.last_name.localeCompare(b.last_name, 'he') || a.first_name.localeCompare(b.first_name, 'he'));
+        const total = m.length, off = o.offset || 0, lim = Math.min(o.limit || 50, 50);
+        const rows = m.slice(off, off + lim).map(f => k === 'guest' ? { id: f.id, last: f.last_name, first: f.first_name, locked: false } : shortView(f, k));
+        return wait({ total, rows, viewer: k });
+      },
+      async letters() {
+        const a = D.families.filter(f => f.status === 'approved');
+        return wait({ total: a.length, letters: [...new Set(a.map(f => f.last_name[0]))] }, 50);
+      },
+      async businesses() { return wait(D.businesses.filter(b => b.status === 'approved').sort((a, b) => (b.sponsored - a.sponsored) || a.name.localeCompare(b.name, 'he')).map(b => ({ ...b, logo_url: b.logo_path })), 100); },
+      async settings() { return wait(D.settings, 50); },
+      async ads() { return wait(D.ads.filter(a => a.active).map(a => ({ ...a, image_url: a.image_path })), 50); },
+      async hero() { return wait(D.hero.map(h => ({ ...h, url: h.path })), 50); },
+
+      async myFamily() { return wait(me.real ? (D.families.find(f => f.owner_id === 'me') || null) : null, 150); },
+      async saveFamily(row) {
+        if (row.id) {
+          const f = D.families.find(x => x.id === row.id);
+          const moved = ['last_name', 'first_name', 'street', 'house_num'].some(k => k in row && row[k] !== f[k]);
+          Object.assign(f, row, { updated_at: now() });
+          if (moved) f.status = 'pending';
+          return wait(f);
+        }
+        const f = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', created_at: now(), consent_at: now() }, row);
+        D.families.push(f);
+        return wait(f, 400);
+      },
+      async deleteFamily(id) { D.families = D.families.filter(f => f.id !== id); return wait(true); },
+      async upload(file) { return fileUrl(file); },
+      async submitBusiness(row, logo) {
+        const b = Object.assign({ id: uid(), status: 'pending', sponsored: false, created_at: now(), logo_path: logo ? await fileUrl(logo) : '' }, row);
+        D.businesses.unshift(b);
+        return wait(b, 400);
+      },
+      async submitPrintOrder(row) { D.orders.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 400); },
+
+      async adminState() { return wait({ stage: 'ready', email: 'admin@demo' }, 100); },
+      async mfaEnroll() { return wait({ factorId: 'demo', qr: '', secret: 'DEMO' }); },
+      async mfaVerify() { return wait(true); },
+      async adminLoad() {
+        return wait({
+          families: D.families.slice().sort((a, b) => a.last_name.localeCompare(b.last_name, 'he')),
+          businesses: D.businesses.map(b => ({ ...b, logo_url: b.logo_path })),
+          orders: D.orders, subs: D.subs, log: D.log, admins: D.admins,
+          ads: D.ads.map(a => ({ ...a, image_url: a.image_path })),
+          hero: D.hero.map(h => ({ ...h, url: h.path }))
+        }, 200);
+      },
+      async adminInsert(t, row) { const r = Object.assign({ id: uid(), created_at: now() }, row); D[TBL[t]].unshift(r); log(t + ':insert', r.name || r.last_name || ''); return wait(r); },
+      async adminUpdate(t, id, patch) { const r = D[TBL[t]].find(x => x.id === id); Object.assign(r, patch); log(t + ':update', r.name || (r.last_name ? r.last_name + ', ' + r.first_name : '')); return wait(r); },
+      async adminDelete(t, id, key) { D[TBL[t]] = D[TBL[t]].filter(x => x[key || 'id'] !== id); log(t + ':delete', id); return wait(true); },
+      async saveSettings(data) { D.settings = data; log('settings:update', ''); return wait(true); },
+      async addSubscription(email, until, note) {
+        const i = D.subs.findIndex(s => s.email === email.toLowerCase());
+        const s = { user_id: uid(), email: email.toLowerCase(), until, note: note || '', created_at: now() };
+        if (i >= 0) D.subs[i] = Object.assign(D.subs[i], { until, note }); else D.subs.unshift(s);
+        log('subscriptions:insert', email); return wait(true);
+      },
+      async addAdmin(email) { D.admins.push({ user_id: uid(), email: email.toLowerCase() }); log('admins:insert', email); return wait(true); },
+      async logAction(a, t) { log(a, t); return wait(true, 50); },
+      async removeMedia() {}
+    };
+    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins' };
+    return api;
+  }
+
+  /* נתונים לדוגמה בלבד */
+  function demoSeed() {
+    const pad = (n, l) => String(n).padStart(l, '0');
+    const RAW = [
+      ['כהן', 'יעקב', 'הזית', 12, '052-7612340', 'p', 'cohen.y@example.com', 'm'], ['לוי', 'משה', 'הארז', 4, '053-3189022', 'm', '', 'h'],
+      ['פרידמן', 'אברהם', 'הגפן', 7, '054-8456701', 'p', 'a.fried@example.com', 'm'], ['רוזנברג', 'שמואל', 'השקד', 21, '052-7148833', 'm', '', 'h'],
+      ['גולדשטיין', 'חיים', 'הדקל', 3, '04-9531277', 'm', 'g.chaim@example.com', 'm'], ['אדלר', 'יוסף', 'האלה', 15, '055-6720914', 'h', '', 'h'],
+      ['ברגר', 'דוד', 'החרוב', 9, '052-7663015', 'm', 'd.berger@example.com', 'm'], ['וייס', 'אהרן', 'התאנה', 2, '053-4127790', 'm', '', 'h'],
+      ['שטרן', 'מנחם', 'הברוש', 18, '058-3201146', 'p', '', 'h'], ['קליין', 'ישראל', 'הרימון', 6, '052-7690412', 'm', 'klein.i@example.com', 'm'],
+      ['הורוביץ', 'נחום', 'הזית', 30, '054-8433219', 'm', '', 'h'], ['אזולאי', 'מרדכי', 'הארז', 11, '050-4128876', 'm', '', 'h'],
+      ['ביטון', 'אליהו', 'הגפן', 14, '052-7124409', 'p', 'biton.e@example.com', 'p'], ['מזרחי', 'שלמה', 'השקד', 5, '053-3170528', 'm', '', 'h'],
+      ['אוחיון', 'יצחק', 'הדקל', 8, '052-7615534', 'm', '', 'h'], ['פרלמן', 'בנימין', 'האלה', 22, '055-6788120', 'm', 'perlman.b@example.com', 'm'],
+      ['טייטלבוים', 'זאב', 'החרוב', 1, '04-9530864', 'm', '', 'h'], ['שפירא', 'ברוך', 'התאנה', 16, '052-7149926', 'm', '', 'h'],
+      ['ליבוביץ', 'גדליה', 'הברוש', 10, '053-4188631', 'h', '', 'h'], ['נוסבוים', 'צבי', 'הרימון', 13, '058-3277405', 'm', 'tzvi.n@example.com', 'm'],
+      ['דהן', 'רפאל', 'הזית', 19, '050-4176623', 'm', '', 'h'], ['גרוס', 'אליעזר', 'הארז', 24, '052-7633870', 'm', '', 'h'],
+      ['זילברמן', 'עזריאל', 'הגפן', 3, '054-8411092', 'm', '', 'h'], ['חדד', 'שמעון', 'השקד', 27, '052-7186654', 'p', '', 'h'],
+      ['כץ', 'מאיר', 'הדקל', 17, '052-7128840', 'm', '', 'h'], ['לנדאו', 'פנחס', 'הרימון', 2, '053-4176602', 'm', '', 'h'],
+      ['סגל', 'עמרם', '', null, '055-6711930', 'p', '', 'h'], ['ריינר', 'אלעזר', 'הברוש', 3, '058-3244017', 'm', '', 'h'],
+      ['אברמוביץ', 'יהודה', 'הגפן', 11, '052-7101188', 'm', '', 'h'], ['בלום', 'נפתלי', 'התאנה', 8, '053-4100921', 'p', '', 'h'],
+      ['גינזבורג', 'אשר', 'הרימון', 19, '052-7177342', 'm', '', 'h'], ['כהנא', 'דוב', 'האלה', 3, '054-8400712', 'm', '', 'h'],
+      ['כהן', 'אפרים', 'השקד', 9, '052-7633018', 'm', '', 'h'], ['לוינסון', 'חנוך', 'הארז', 20, '058-3266014', 'm', '', 'h']
+    ];
+    const t0 = Date.now();
+    const families = RAW.map((r, i) => {
+      const isHome = r[4].startsWith('04');
+      const m2 = i % 4 === 1 ? `05${[2, 3, 4, 8][i % 4]}-41${pad(10000 + i * 577 % 90000, 5)}` : '';
+      const pv = r[5];
+      return {
+        id: 'f' + i, owner_id: i === 0 ? 'me' : null, last_name: r[0], first_name: r[1], street: r[2], house_num: r[3] == null ? '' : String(r[3]),
+        home: isHome ? r[4] : (i % 3 === 0 ? '' : `04-95${pad(30 + i * 7 % 60, 2)}${pad(100 + i * 37 % 900, 3)}`),
+        m1: isHome ? `052-76${pad(10000 + i * 313 % 90000, 5)}` : r[4], m1_name: r[1],
+        m2, m2_name: m2 ? ['ישי', 'אלחנן', 'מנחם', 'נחמן'][i % 4] : '',
+        fax: i % 9 === 2 ? `04-95${pad(40 + i, 2)}${pad(200 + i * 11, 3)}` : '', email: r[6],
+        vis: { addr: pv === 'h' ? 'm' : 'p', home: pv, m1: pv, m2: pv, fax: pv, email: r[7] },
+        in_print: pv !== 'h', print_phones: true, status: 'approved', created_at: new Date(t0 - i * 864e5).toISOString()
+      };
+    });
+    [['ויסברג', 'אלחנן', 'הגפן', '17'], ['אלמליח', 'דניאל', 'השקד', '3'], ['קרמר', 'הלל', 'הרימון', '8']].forEach((p, i) => families.push({
+      id: 'fp' + i, owner_id: null, last_name: p[0], first_name: p[1], street: p[2], house_num: p[3], home: '', m1: '052-71' + pad(23456 + i * 1111, 5), m1_name: p[1],
+      m2: '', m2_name: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, in_print: true, print_phones: true,
+      status: 'pending', created_at: new Date(t0 - i * 36e5).toISOString()
+    }));
+    const B = [
+      ['מכולת השכונה', 'food', 'מכולת · מזון', 'מוצרי מזון ומשלוחים עד הבית', 'התאנה 4', '04-9535540', 'https://example.com', true],
+      ['חשמל הכרמל', 'pro', 'חשמלאי מוסמך · חשמל', 'תיקונים והתקנות, זמינות בערבים', 'הדקל 2', '052-7600112', 'https://example.com'],
+      ['אינסטלציה ש. רוזן', 'pro', 'אינסטלטור', 'פתיחת סתימות, דודים, איתור נזילות', '', '053-3150098'],
+      ['סת"ם מהודר', 'books', 'סופר סת"ם', 'כתיבה ובדיקת תפילין ומזוזות', 'הגפן 9', '052-7655430'],
+      ['בית הספר', 'books', 'חנות ספרים', 'ספרי קודש, ספרי ילדים וכריכה', 'הזית 1', '04-9532210', 'https://example.com'],
+      ['מחשבים ל. גרין', 'pc', 'טכנאי מחשבים', 'תיקון מחשבים, סינון והתקנות', '', '054-8470031'],
+      ['הובלות הצפון', 'move', 'הובלות', 'דירות ומשרדים, אריזה ופירוק', '', '050-4199980'],
+      ['שיעורי עזר ב. ניסים', 'edu', 'מורה פרטי', 'חשבון ואנגלית לכיתות ג-ח', 'השקד 14', '052-7188841', '', false, 'pending'],
+      ['מוסך אחים יוסף', 'car', 'מוסך', 'טיפולים, חשמל רכב וטסטים', '', '052-7697712']
+    ];
+    const businesses = B.map((b, i) => ({
+      id: 'b' + i, name: b[0], cat: b[1], role: b[2], descr: b[3], address: b[4], phone: b[5], web: b[6] || '', sponsored: !!b[7],
+      plan: b[7] ? 'promoted' : 'basic', status: b[8] || 'approved', logo_path: '', paid_until: null, created_at: new Date(t0 - i * 864e5).toISOString()
+    }));
+    const AD = [['חשמל הכרמל', 'קריאת שירות ב-24 שעות, בכל רחבי רכסים', '052-7600112'], ['סת"ם מהודר', 'בדיקת תפילין ומזוזות, תור תוך יומיים', '052-7655430'],
+      ['הובלות הצפון', 'דירות ומשרדים, הצעת מחיר בטלפון', '050-4199980'], ['מכולת השכונה', 'משלוחים עד הבית בכל רכסים', '04-9535540']];
+    return {
+      families, businesses,
+      ads: AD.map((a, i) => ({ id: 'a' + i, name: a[0], line: a[1], phone: a[2], link: '', image_path: '', slots: ['A', 'B', 'C', 'D', 'side'], active: true, starts: null, ends: null })),
+      hero: [],
+      orders: [
+        { id: 'o1', name: 'משפחת ברגר, דוד', phone: '052-7663015', address: 'החרוב 9', copies: 2, status: 'paid', created_at: new Date(t0 - 864e5).toISOString() },
+        { id: 'o2', name: 'משפחת קליין, ישראל', phone: '052-7690412', address: 'הרימון 6', copies: 1, status: 'new', created_at: new Date(t0 - 3 * 864e5).toISOString() }
+      ],
+      subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
+      log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
+      settings: {
+        adSeconds: 8, heroSeconds: 6,
+        printReq: { enabled: true, price: '40 ₪', payLink: 'https://www.upay.co.il/', shipMsg: 'האלפון המודפס יישלח בדואר בחודש שבט.' },
+        bizPrice: '', bizPayLink: 'https://www.upay.co.il/', subPrice: '', subLink: '', contactEmail: ''
+      }
+    };
+  }
+
+  let impl;
+  if (LIVE && window.supabase && window.supabase.createClient) impl = liveApi();
+  else impl = demoApi();
+  impl.friendly = friendly;
+  impl.normKey = normKey;
+  impl.broken = LIVE && !(window.supabase && window.supabase.createClient);
+  window.AlfonAPI = impl;
+})();
