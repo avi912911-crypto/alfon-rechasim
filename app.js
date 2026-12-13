@@ -5,17 +5,21 @@ const ic = (n, extra = '') => `<svg class="i" ${extra} aria-hidden="true"><use h
 const STREETS = ['האלה', 'הארז', 'הברוש', 'הגפן', 'הדקל', 'הזית', 'החרוב', 'התאנה', 'השקד', 'הרימון'];
 const CATS = [['pro', 'בעלי מקצוע', 'wrench'], ['food', 'מזון', 'cart'], ['books', 'ספרים ויודאיקה', 'book'], ['pc', 'מחשבים', 'monitor'], ['move', 'הובלות', 'truck'], ['edu', 'חינוך', 'pencil'], ['car', 'רכב', 'car'], ['other', 'שונות', 'store'], ['all', 'כל התחומים', 'grid']];
 const catName = k => (CATS.find(c => c[0] === k) || CATS[7])[1];
+// סוגי בעלי מקצוע (לפי קובץ ההנחיות)
+const TRADES = ['חשמלאי', 'אינסטלטור', 'טכנאי מזגנים', 'נגר', 'מנעולן', 'צבע ושיפוצים', 'תיקון מכשירי חשמל', 'טכנאי מחשבים', 'מתקין מצלמות', 'טכנאי תקשורת', 'הובלות', 'תיקונים כלליים'];
 // צבע פסטל ייחודי לכל תחום: [רקע, צבע האייקון]
 const CAT_COLORS = { pro: ['#E1EEFB', '#245E9C'], food: ['#FFF1CC', '#9A6B00'], books: ['#FCE6D6', '#A4511C'], pc: ['#EDE6FB', '#5B3FA8'], move: ['#FBE3E3', '#B23A33'], edu: ['#DDF3E9', '#0F6B4A'], car: ['#E1EEFB', '#245E9C'], other: ['#F1EFE9', '#5E5A50'], all: ['#DDF3E9', '#07543D'] };
 const tint = k => { const c = CAT_COLORS[k] || CAT_COLORS.all; return `style="--tbg:${c[0]};--tic:${c[1]}"`; };
-// שישה קיצורי דרך בדף הבית. soon = מודול שייבנה בשלב הבא
+// שישה קיצורי דרך בדף הבית. mod = חלק שהמנהל יכול להסתיר, ואז מוצג "בקרוב"
 const HOME_TILES = [
   { l: 'אלפון משפחות', i: 'users', href: '#families', c: ['#DDF3E9', '#07543D'] },
   { l: 'עסקים ברכסים', i: 'store', href: '#businesses', c: ['#FCE6D6', '#A4511C'] },
-  { l: 'בעלי מקצוע', i: 'wrench', pro: true, c: ['#E1EEFB', '#245E9C'] },
-  { l: 'בתי כנסת', i: 'shul', soon: true, c: ['#E6ECFA', '#3A57A0'] },
-  { l: 'גמ"חים ושירותים', i: 'hand', soon: true, c: ['#EDE6FB', '#5B3FA8'] },
-  { l: 'מספרים חשובים', i: 'phone', soon: true, c: ['#FBE3E3', '#B23A33'] }];
+  { l: 'בעלי מקצוע', i: 'wrench', href: '#pros', mod: 'pros', c: ['#E1EEFB', '#245E9C'] },
+  { l: 'בתי כנסת', i: 'shul', href: '#shuls', mod: 'shuls', c: ['#E6ECFA', '#3A57A0'] },
+  { l: 'גמ"חים ושירותים', i: 'hand', href: '#gmachim', mod: 'gmachim', c: ['#EDE6FB', '#5B3FA8'] },
+  { l: 'מספרים חשובים', i: 'phone', href: '#numbers', mod: 'numbers', c: ['#FBE3E3', '#B23A33'] }];
+const modOn = m => !m || ((S.settings.modules || {})[m] !== false);
+const tileSoon = t => !modOn(t.mod);
 // מועדפים: נשמרים רק במכשיר הזה (בשלב 3 יישמרו בחשבון)
 const FKEY = 'alfon_favs';
 const favs = () => { try { return new Set(JSON.parse(localStorage.getItem(FKEY) || '[]')); } catch (e) { return new Set(); } };
@@ -25,7 +29,7 @@ const starBtn = (k, label) => `<button type="button" class="star" data-fav="${es
 const avColor = s => { const c = (s || '').charCodeAt(0) || 0; return 'c' + (c % 5); };
 const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 120, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
 const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
-const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', logo: null, errors: {}, agree: false, done: false, busy: false });
+const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', trade: '', area: '', emergency: false, logo: null, errors: {}, agree: false, done: false, busy: false });
 
 const S = {
   view: 'home', me: { kind: 'guest', real: false, email: '' }, q: '', homeKind: 'all', street: '', letter: '', cat: 'all', bq: '', sheet: false,
@@ -89,7 +93,7 @@ function famRec(f, q = '', opt = {}) {
 
 function bizCard(b, q = '') {
   const where = b.address ? `${b.address}${/רכסים/.test(b.address) ? '' : ', רכסים'}` : 'רכסים והסביבה';
-  const role = b.role || catName(b.cat);
+  const role = b.trade || b.role || catName(b.cat);
   const web = safeUrl(b.web) ? `<a class="btn sm" href="${esc(b.web)}" target="_blank" rel="noopener noreferrer nofollow">${ic('monitor')}לאתר העסק</a>` : '';
   const wa = /^05/.test(b.phone) ? `<a class="btn sm" href="https://wa.me/972${dig(b.phone).slice(1)}" target="_blank" rel="noopener">${ic('chat')}וואטסאפ</a>` : '';
   // ניווט: פותח את הכתובת באפליקציית המפות של הטלפון
@@ -97,8 +101,9 @@ function bizCard(b, q = '') {
   const acts = `<div class="acts">${wa}${navLink}${web}${b.id ? starBtn('b:' + b.id, b.name) : ''}</div>`;
   const img = b.logo_url ? `<div class="bimg"><img src="${esc(b.logo_url)}" alt="" loading="lazy"></div>` : `<div class="bimg" aria-hidden="true" ${tint(b.cat)}><span style="color:var(--tic)">${esc((b.name || '?')[0])}</span></div>`;
   // "מאושר": כל עסק שמוצג באלפון אושר על ידי המנהלים. "ממומן": עסק ששילם על קידום
-  const badges = `<div class="badges"><span class="okb">${ic('badge')}עסק מאושר</span>${b.sponsored ? '<span class="spb">ממומן</span>' : ''}</div>`;
-  return `<article class="bcard${b.sponsored ? ' sponsored' : ''}">${img}<div><div class="nm">${hl(b.name, q)}</div><div class="role">${hl(role, q)} · ${esc(where)}</div>${b.descr ? `<p>${esc(b.descr)}</p>` : ''}${badges}</div><a class="call" href="tel:${dig(b.phone)}" aria-label="חיוג אל ${esc(b.name)}">${ic('phone')}</a>${acts}</article>`;
+  const badges = `<div class="badges"><span class="okb">${ic('badge')}עסק מאושר</span>${b.sponsored ? '<span class="spb">ממומן</span>' : ''}${b.emergency ? `<span class="emb">${ic('clock')}שירות חירום</span>` : ''}</div>`;
+  const area = b.area ? `<div class="where">${ic('pin')}אזור שירות: ${esc(b.area)}</div>` : '';
+  return `<article class="bcard${b.sponsored ? ' sponsored' : ''}">${img}<div><div class="nm">${hl(b.name, q)}</div><div class="role">${hl(role, q)} · ${esc(where)}</div>${b.descr ? `<p>${esc(b.descr)}</p>` : ''}${area}${badges}</div><a class="call" href="tel:${dig(b.phone)}" aria-label="חיוג אל ${esc(b.name)}">${ic('phone')}</a>${acts}</article>`;
 }
 
 /* ---------- פרסומות ---------- */
@@ -167,7 +172,7 @@ function saveRecent(q) {
   q = (q || '').trim(); if (q.length < 2) return;
   try { const l = recentList().filter(x => x !== q); l.unshift(q); localStorage.setItem(RKEY, JSON.stringify(l.slice(0, 6))); } catch (e) { }
 }
-function matchBiz(b, nq) { if (!nq) return true; return [b.name, b.role, b.descr, b.address, catName(b.cat)].some(h => norm(h).includes(nq)); }
+function matchBiz(b, nq) { if (!nq) return true; return [b.name, b.role, b.descr, b.address, b.trade, b.area, catName(b.cat)].some(h => norm(h).includes(nq)); }
 function vHome() {
   return `${heroHtml()}<div class="wrap">${AD_A()}<div id="home-results">${homeResults()}</div></div>`;
 }
@@ -179,8 +184,7 @@ function homeResults() {
     return `<section class="section" aria-label="קיצורי דרך"><div class="tiles">
     ${HOME_TILES.map(t => {
       const st = `style="--tbg:${t.c[0]};--tic:${t.c[1]}"`, inner = `${ic(t.i)}<span>${t.l}</span>`;
-      if (t.soon) return `<button type="button" class="tile2" ${st} data-soon="${esc(t.l)}">${inner}<span class="soon-tag">בקרוב</span></button>`;
-      if (t.pro) return `<button type="button" class="tile2" ${st} data-gocat="pro">${inner}</button>`;
+      if (tileSoon(t)) return `<button type="button" class="tile2" ${st} data-soon="${esc(t.l)}">${inner}<span class="soon-tag">בקרוב</span></button>`;
       return `<a class="tile2" ${st} href="${t.href}">${inner}${t.href === '#families' && S.famTotal ? `<small>${S.famTotal} משפחות</small>` : ''}</a>`;
     }).join('')}</div></section>
   ${spons.length ? `<section class="section" aria-label="עסקים בחסות"><div class="section-head"><h2 class="sec-title">${ic('badge')}עסקים בחסות</h2><a class="btn ghost sm" href="#businesses">לכל העסקים</a></div><div class="bgrid">${spons.map(b => bizCard(b)).join('')}</div></section>` : ''}
@@ -195,10 +199,12 @@ function homeResults() {
   const fams = S.homeKind === 'business' ? [] : H.rows;
   const famTotal = S.homeKind === 'business' ? 0 : H.total;
   const biz = S.homeKind === 'family' ? [] : S.biz.filter(b => matchBiz(b, nq));
-  const total = famTotal + biz.length;
-  if (H.loading && !fams.length && !biz.length) return `<section class="section"><div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
+  // גמ"חים, בתי כנסת ומספרים חשובים (modules.js)
+  const more = S.homeKind === 'all' && window.moreResults ? window.moreResults(nq) : { count: 0, html: '' };
+  const total = famTotal + biz.length + more.count;
+  if (H.loading && !fams.length && !biz.length && !more.count) return `<section class="section"><div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
   return `<section class="section" aria-label="תוצאות"><div class="section-head"><h2>תוצאות</h2><span class="count" aria-live="polite">${total} תוצאות</span></div>${
-    total ? `${human() || !fams.length ? '' : gateBar()}${fams.length ? `<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>${famTotal > fams.length ? `<p><a class="btn ghost" href="#families" data-carry="1">לכל ${famTotal} המשפחות</a></p>` : ''}` : ''}${biz.length ? `<h3 style="margin:24px 0 12px">עסקים</h3><div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>` : ''}`
+    total ? `${human() || !fams.length ? '' : gateBar()}${fams.length ? `<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>${famTotal > fams.length ? `<p><a class="btn ghost" href="#families" data-carry="1">לכל ${famTotal} המשפחות</a></p>` : ''}` : ''}${biz.length ? `<h3 style="margin:24px 0 12px">עסקים</h3><div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>` : ''}${more.html}`
       : `<div class="empty">${ic('search')}<b>לא מצאנו את "${esc(S.q)}"</b><span class="muted">אפשר לנסות כתיב אחר, רק שם משפחה, או לחפש בכל הקטגוריות.</span><button type="button" class="btn" data-act="clear-home">ניקוי החיפוש</button></div>`}</section>`;
 }
 async function loadHome() {
@@ -290,7 +296,7 @@ function openDrawer() {
   document.getElementById('sheet-root').innerHTML = `<div class="drawer-back" data-act="close-sheet"></div><nav class="drawer" role="dialog" aria-modal="true" aria-label="תפריט">
     <div class="dh"><span class="logo"><img src="logo.svg" alt="" width="46" height="35"><span><b>אלפון רכסים</b></span></span><button type="button" class="mini" data-act="close-sheet" aria-label="סגירת התפריט">${ic('x')}</button></div>
     ${item('#home', 'home', 'בית', ['#DDF3E9', '#07543D'], cur === 'home' ? 'aria-current="page"' : '')}
-    ${HOME_TILES.map(t => item(t.href || '#businesses', t.i, t.l, t.c, t.soon ? `data-soon="${esc(t.l)}"` : t.pro ? 'data-gopro="1"' : (t.href === '#' + cur ? 'aria-current="page"' : ''))).join('')}
+    ${HOME_TILES.map(t => item(tileSoon(t) ? '#home' : t.href, t.i, t.l, t.c, tileSoon(t) ? `data-soon="${esc(t.l)}"` : (t.href === '#' + S.view ? 'aria-current="page"' : ''))).join('')}
     <hr>
     ${item('#me', 'user', 'האזור שלי', ['#F1EFE9', '#5E5A50'], cur === 'me' ? 'aria-current="page"' : '')}
     ${item('#register', 'plus', 'הרשמת המשפחה', ['#F1EFE9', '#5E5A50'])}
@@ -566,6 +572,8 @@ function vBusiness() {
   let body = '';
   if (b.step === 0) body = `<div class="two"><div class="f"><label for="b-name">שם העסק</label><input id="b-name" data-bbind="name" maxlength="60" value="${esc(b.name)}" aria-describedby="b-name-e" ${e.name ? 'aria-invalid="true"' : ''}>${err(e.name, 'b-name-e')}</div><div class="f"><label for="b-cat">תחום</label><select id="b-cat" data-bbind="cat">${CATS.filter(c => c[0] !== 'all').map(([k, l]) => `<option value="${k}" ${b.cat === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
     <div class="f"><label for="b-desc">תיאור קצר</label><input id="b-desc" data-bbind="desc" maxlength="80" value="${esc(b.desc)}" aria-describedby="b-desc-h"><span class="hint" id="b-desc-h">עד 80 תווים. למשל: תיקונים והתקנות, זמינות בערבים</span></div>
+    ${b.cat === 'pro' ? `<div class="two"><div class="f"><label for="b-trade">סוג המקצוע</label><input id="b-trade" data-bbind="trade" list="trade-list" maxlength="40" value="${esc(b.trade)}" aria-describedby="b-trade-h"><datalist id="trade-list">${TRADES.map(x => `<option value="${esc(x)}">`).join('')}</datalist><span class="hint" id="b-trade-h">בוחרים מהרשימה או מקלידים</span></div><div class="f"><label for="b-area">אזור שירות <span class="hint">(לא חובה)</span></label><input id="b-area" data-bbind="area" maxlength="60" value="${esc(b.area)}" placeholder="למשל: רכסים והקריות"></div></div>
+    <label class="check"><input type="checkbox" id="b-emergency" ${b.emergency ? 'checked' : ''}><span><b>זמין לשירות חירום</b><br><span class="small muted">סמנו רק אם אתם באמת זמינים לקריאות דחופות.</span></span></label>` : ''}
     ${b.plan === 'promoted' ? `<div class="f"><label for="b-logo">לוגו <span class="hint">(לא חובה)</span></label><input id="b-logo" type="file" accept="image/jpeg,image/png,image/webp" style="padding-top:12px" aria-describedby="b-logo-h b-logo-e"><span class="hint" id="b-logo-h">${b.logo ? 'נבחר: ' + esc(b.logo.name) : 'JPG, PNG או WebP, עד 500KB. ריבועי, לפחות 200×200.'}</span>${err(e.logo, 'b-logo-e')}</div>` : ''}
     <div class="actions"><button type="button" class="btn" data-act="biz-back">חזרה</button><button type="button" class="btn primary" data-act="biz-next0">המשך</button></div>`;
   if (b.step === 1) body = `<div class="two"><div class="f"><label for="b-phone">טלפון</label><input id="b-phone" data-bbind="phone" inputmode="tel" maxlength="20" value="${esc(b.phone)}" aria-describedby="b-phone-e" ${e.phone ? 'aria-invalid="true"' : ''}>${err(e.phone, 'b-phone-e')}</div><div class="f"><label for="b-addr">כתובת</label><input id="b-addr" data-bbind="addr" maxlength="80" value="${esc(b.addr)}" aria-describedby="b-addr-h"><span class="hint" id="b-addr-h">אפשר להשאיר ריק אם השירות עד הבית</span></div></div>
@@ -578,14 +586,15 @@ function vBusiness() {
 }
 function renderBpv() {
   const el = document.getElementById('bpv'); if (!el) return; const b = S.biz2;
-  el.innerHTML = bizCard({ name: b.name || 'שם העסק', cat: b.cat, role: '', descr: b.desc || 'תיאור קצר של העסק', address: b.addr, phone: b.phone || '050-0000000', web: safeUrl(b.web), sponsored: b.plan === 'promoted', logo_url: b.logoUrl || '' });
+  el.innerHTML = bizCard({ name: b.name || 'שם העסק', cat: b.cat, role: '', trade: b.cat === 'pro' ? b.trade : '', area: b.cat === 'pro' ? b.area : '', emergency: b.cat === 'pro' && b.emergency, descr: b.desc || 'תיאור קצר של העסק', address: b.addr, phone: b.phone || '050-0000000', web: safeUrl(b.web), sponsored: b.plan === 'promoted', logo_url: b.logoUrl || '' });
 }
 async function submitBiz() {
   const b = S.biz2; if (b.busy) return;
   if (!b.agree) { b.errors = { agree: 'צריך לסמן "קראתי והבנתי" לפני השליחה' }; render(); document.getElementById('b-agree').focus(); return; }
   b.busy = true; render();
   try {
-    await api.submitBusiness({ name: b.name.trim(), cat: b.cat, role: '', descr: b.desc.trim(), address: b.addr.trim(), phone: b.phone.trim(), web: b.web.trim(), plan: b.plan }, b.plan === 'promoted' ? b.logo : null);
+    const pro = b.cat === 'pro';
+    await api.submitBusiness({ name: b.name.trim(), cat: b.cat, role: '', descr: b.desc.trim(), address: b.addr.trim(), phone: b.phone.trim(), web: b.web.trim(), plan: b.plan, trade: pro ? b.trade.trim() : '', area: pro ? b.area.trim() : '', emergency: pro && b.emergency }, b.plan === 'promoted' ? b.logo : null);
     b.done = true;
   } catch (e) { fail(e); }
   b.busy = false; render(true);
@@ -619,7 +628,14 @@ async function adminEnter() {
   render(true);
 }
 async function adminReload() {
-  try { A().data = await api.adminLoad(); if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings))); }
+  try {
+    const d = await api.adminLoad();
+    // שלב 2: גמ"חים, בתי כנסת ומספרים חשובים. אם אחת הרשימות לא נטענת, השאר ממשיכות לעבוד
+    const [g, s, n] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort')]);
+    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : [];
+    A().data = d;
+    if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings)));
+  }
   catch (e) { fail(e); }
 }
 async function adminDo(fn, okMsg) {
@@ -643,12 +659,14 @@ function vAdmin() {
       <div class="f"><label for="mfa-code">קוד מאפליקציית האימות</label><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr" value="${esc(a.code)}" ${a.err ? 'aria-invalid="true" aria-describedby="mfa-e"' : ''}>${err(a.err, 'mfa-e')}</div>
       <div class="actions"><button type="button" class="btn" data-act="logout">יציאה</button><button type="button" class="btn primary" data-act="mfa-verify" ${a.busy ? 'disabled' : ''}>${a.busy ? 'בודק…' : 'אימות וכניסה'}</button></div></section></div>`;
   }
-  const d = a.data || { families: [], businesses: [], orders: [], ads: [], hero: [], subs: [], log: [], admins: [] };
+  const d = a.data || { families: [], businesses: [], orders: [], ads: [], hero: [], subs: [], log: [], admins: [], gmachim: [], synagogues: [], numbers: [] };
   const pendF = d.families.filter(f => f.status === 'pending'), pendB = d.businesses.filter(b => b.status === 'pending');
   const newOrders = d.orders.filter(o => o.status === 'new').length;
-  const tabs = [['requests', 'בקשות' + (pendF.length + pendB.length ? ` (${pendF.length + pendB.length})` : '')], ['families', 'משפחות'], ['businesses', 'עסקים'], ['orders', 'אלפון מודפס'], ['ads', 'פרסום ותמונות'], ['settings', 'הגדרות'], ['log', 'יומן']];
-  const kpis = `<div class="kpis"><div class="kpi"><div class="v">${d.families.filter(f => f.status === 'approved').length}</div><div class="k">משפחות באלפון</div></div><div class="kpi"><div class="v">${d.businesses.filter(b => b.status === 'approved').length}</div><div class="k">עסקים פעילים</div></div><div class="kpi ${pendF.length + pendB.length ? 'attn' : ''}"><div class="v">${pendF.length + pendB.length}</div><div class="k">ממתינים לאישור</div></div><div class="kpi ${newOrders ? 'attn' : ''}"><div class="v">${newOrders}</div><div class="k">הזמנות חדשות</div></div></div>`;
-  const body = { requests: admRequests, families: admFamilies, businesses: admBusinesses, orders: admOrders, ads: admAds, settings: admSettings, log: admLog }[a.tab](d, pendF, pendB);
+  const X = window.ADM_X || { tabs: () => [], bodies: {}, pending: () => 0 };
+  const pendX = X.pending(d);
+  const tabs = [['requests', 'בקשות' + (pendF.length + pendB.length + pendX ? ` (${pendF.length + pendB.length + pendX})` : '')], ['families', 'משפחות'], ['businesses', 'עסקים'], ...X.tabs(d), ['orders', 'אלפון מודפס'], ['ads', 'פרסום ותמונות'], ['settings', 'הגדרות'], ['log', 'יומן']];
+  const kpis = `<div class="kpis"><div class="kpi"><div class="v">${d.families.filter(f => f.status === 'approved').length}</div><div class="k">משפחות באלפון</div></div><div class="kpi"><div class="v">${d.businesses.filter(b => b.status === 'approved').length}</div><div class="k">עסקים פעילים</div></div><div class="kpi ${pendF.length + pendB.length + pendX ? 'attn' : ''}"><div class="v">${pendF.length + pendB.length + pendX}</div><div class="k">ממתינים לאישור</div></div><div class="kpi ${newOrders ? 'attn' : ''}"><div class="v">${newOrders}</div><div class="k">הזמנות חדשות</div></div></div>`;
+  const body = Object.assign({ requests: admRequests, families: admFamilies, businesses: admBusinesses, orders: admOrders, ads: admAds, settings: admSettings, log: admLog }, X.bodies)[a.tab](d, pendF, pendB);
   return `<div class="wrap page">${head(`מחוברים בתור <bdi>${esc(a.email)}</bdi>${api.live ? '' : ' · מצב דמו'}`)}${kpis}
     <div class="tabs" role="tablist" aria-label="אזורי ניהול">${tabs.map(([k, l]) => `<button type="button" role="tab" data-atab="${k}" aria-selected="${a.tab === k}">${l}</button>`).join('')}</div>
     <div class="adm-body">${body}</div>
@@ -658,8 +676,9 @@ const stChip = s => ({ pending: `<span class="status wait">${ic('clock')}ממת�
 const famLine = f => [`${f.street} ${f.house_num}`.trim(), f.m1 || f.home].filter(Boolean).map(esc).join(' · ');
 const delBtn = (key, label = 'מחיקה') => A().confirm === key ? `<button type="button" class="btn danger sm" data-del="${esc(key)}">לחצו שוב למחיקה</button>` : `<button type="button" class="btn sm" data-askdel="${esc(key)}">${label}</button>`;
 function admRequests(d, pendF, pendB) {
-  if (!pendF.length && !pendB.length) return `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות ועסקים חדשים יופיעו כאן לאישור.</span></div>`;
-  return `<div style="display:grid;gap:12px">${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
+  const extra = window.ADM_X ? window.ADM_X.requests(d) : '';
+  if (!pendF.length && !pendB.length && !extra) return `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות, עסקים, גמ"חים ובתי כנסת חדשים יופיעו כאן לאישור.</span></div>`;
+  return `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
   ${pendB.map(b => `<div class="req"><div class="hd"><b>${esc(b.name)}</b><span class="status wait">${ic('clock')}עסק · ${b.plan === 'promoted' ? 'מקודם' : 'בסיסי'}</span></div><div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)}${b.address ? ' · ' + esc(b.address) : ''} · ${esc(fmtTime(b.created_at))}</div><div class="small">${esc(b.descr)}</div><div class="small muted">לפני אישור, ודאו שהתשלום ביופיי התקבל.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button><button type="button" class="btn sm" data-bstatus="rejected" data-id="${b.id}">דחייה</button></div></div>`).join('')}</div>`;
 }
 function admFamilies(d) {
@@ -712,7 +731,7 @@ function admBusinesses(d) {
   const list = d.businesses.filter(b => F === 'all' || b.status === F);
   return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>עסקים (${d.businesses.length})</h2><button type="button" class="btn sm" data-act="exp-biz">ייצוא לאקסל</button></div>
   <div class="seg" role="group" aria-label="סינון">${[['all', 'הכל'], ['approved', 'מאושרים'], ['pending', 'ממתינים'], ['paused', 'מושהים'], ['rejected', 'נדחו']].map(([k, l]) => `<button type="button" data-bizf="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div>
-  <div class="tbl">${list.map(b => `<div class="trow biz"><div><b>${esc(b.name)}</b> ${b.sponsored ? '<span class="adtag">מקודם</span>' : ''}<div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)} · ${b.plan === 'promoted' ? 'מסלול מקודם' : 'מסלול בסיסי'}</div>
+  <div class="tbl">${list.map(b => `<div class="trow biz"><div><b>${esc(b.name)}</b> ${b.sponsored ? '<span class="adtag">מקודם</span>' : ''}<div class="small muted">${esc(catName(b.cat))}${b.trade ? ' · ' + esc(b.trade) : ''}${b.emergency ? ' · חירום' : ''} · ${esc(b.phone)} · ${b.plan === 'promoted' ? 'מסלול מקודם' : 'מסלול בסיסי'}</div>
     <label class="small">שולם עד <input type="date" data-bpaid="${b.id}" value="${esc(b.paid_until || '')}" style="min-height:36px"></label></div>${stChip(b.status)}
     <div class="tacts">${b.status !== 'approved' ? `<button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button>` : `<button type="button" class="btn sm" data-bstatus="paused" data-id="${b.id}">השהיה</button>`}<button type="button" class="btn sm" data-bsponsor="${b.id}">${b.sponsored ? 'ביטול קידום' : 'קידום'}</button>${delBtn('businesses:' + b.id)}</div></div>`).join('') || '<p class="muted">אין עסקים ברשימה הזו.</p>'}</div></section>`;
 }
@@ -771,6 +790,7 @@ function admSettings(d) {
       <div class="two"><div class="f"><label for="sf-sp">מחיר מנוי (חיפוש לפי רחוב)</label><input id="sf-sp" data-sf="subPrice" value="${esc(sf.subPrice)}"></div><div class="f"><label for="sf-sl">קישור לתשלום מנוי ביופיי</label><input id="sf-sl" data-sf="subLink" type="url" dir="ltr" value="${esc(sf.subLink)}" placeholder="https://"></div></div>
       <div class="f"><label for="sf-ce">מייל לפניות בנושא פרטיות</label><input id="sf-ce" data-sf="contactEmail" type="email" dir="ltr" value="${esc(sf.contactEmail)}"></div>
       <div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>
+    ${window.ADM_X ? window.ADM_X.settingsCard(sf) : ''}
     <section class="card"><h2>מנויים (${d.subs.length})</h2><p class="muted" style="margin:0">אחרי שמנוי שילם ביופיי, מוסיפים כאן את המייל שאיתו הוא נכנס לאתר.</p>
       <div class="two"><div class="f"><label for="sub-e">מייל</label><input id="sub-e" data-subf="email" type="email" dir="ltr" value="${esc(sub.email)}"></div><div class="f"><label for="sub-u">בתוקף עד</label><input id="sub-u" data-subf="until" type="date" value="${esc(sub.until)}"></div></div>
       <div class="f"><label for="sub-n">הערה <span class="hint">(לא חובה)</span></label><input id="sub-n" data-subf="note" maxlength="200" value="${esc(sub.note)}"></div>
@@ -781,7 +801,7 @@ function admSettings(d) {
       <div class="f"><label for="adm-new">מייל של מנהל נוסף</label><input id="adm-new" data-admemail="1" type="email" dir="ltr" value="${esc(A().adminEmail)}"></div>
       <div><button type="button" class="btn" data-act="admin-add">הוספת מנהל</button></div></section></div>`;
 }
-const LOG_T = { families: 'משפחה', businesses: 'עסק', print_orders: 'הזמנה', settings: 'הגדרות', ads: 'פרסומת', hero_images: 'תמונה', subscriptions: 'מנוי', admins: 'מנהל' };
+const LOG_T = { families: 'משפחה', businesses: 'עסק', print_orders: 'הזמנה', settings: 'הגדרות', ads: 'פרסומת', hero_images: 'תמונה', subscriptions: 'מנוי', admins: 'מנהל', gmachim: 'גמ"ח', synagogues: 'בית כנסת', important_numbers: 'מספר חשוב' };
 const LOG_O = { insert: 'הוספה', update: 'עדכון', delete: 'מחיקה' };
 const LOG_S = { approved: 'מאושר', pending: 'ממתין', rejected: 'נדחה', paused: 'מושהה', new: 'חדשה', paid: 'שולמה', sent: 'נשלחה', cancelled: 'בוטלה' };
 function logText(l) {
@@ -812,8 +832,8 @@ function exportFams() {
     d.families.map(f => [f.last_name, f.first_name, f.street, f.house_num, f.home, f.m1, f.m1_name, f.m2, f.m2_name, f.fax, f.email, LOG_S[f.status] || f.status, f.in_print ? 'כן' : 'לא', VIS_HE[(f.vis || {}).addr], VIS_HE[(f.vis || {}).m1], fmtDate(f.created_at), fmtDate(f.consent_at)]));
 }
 function exportBiz() {
-  downloadCSV('עסקים', ['שם', 'תחום', 'תיאור', 'כתובת', 'טלפון', 'אתר', 'מסלול', 'מקודם', 'סטטוס', 'שולם עד', 'נרשם'],
-    A().data.businesses.map(b => [b.name, catName(b.cat), b.descr, b.address, b.phone, b.web, b.plan === 'promoted' ? 'מקודם' : 'בסיסי', b.sponsored ? 'כן' : 'לא', LOG_S[b.status] || b.status, b.paid_until || '', fmtDate(b.created_at)]));
+  downloadCSV('עסקים', ['שם', 'תחום', 'סוג מקצוע', 'אזור שירות', 'חירום', 'תיאור', 'כתובת', 'טלפון', 'אתר', 'מסלול', 'מקודם', 'סטטוס', 'שולם עד', 'נרשם'],
+    A().data.businesses.map(b => [b.name, catName(b.cat), b.trade || '', b.area || '', b.emergency ? 'כן' : '', b.descr, b.address, b.phone, b.web, b.plan === 'promoted' ? 'מקודם' : 'בסיסי', b.sponsored ? 'כן' : 'לא', LOG_S[b.status] || b.status, b.paid_until || '', fmtDate(b.created_at)]));
 }
 function exportOrders() {
   downloadCSV('הזמנות-אלפון-מודפס', ['שם', 'טלפון', 'כתובת', 'עותקים', 'מצב', 'תאריך'], A().data.orders.map(o => [o.name, o.phone, o.address, o.copies, LOG_S[o.status] || o.status, fmtDate(o.created_at)]));
@@ -831,7 +851,7 @@ function setPath(obj, path, val) { const p = path.split('.'); let o = obj; while
 
 /* ================= ניווט ורינדור ================= */
 const VIEWS = { home: vHome, families: vFamilies, businesses: vBusinesses, register: vRegister, business: vBusiness, me: vMe, 'print-request': vPrintReq, 'admin-panel': vAdmin, privacy: vPrivacy };
-const NAVKEY = { home: 'home', families: 'families', businesses: 'businesses', register: 'me', business: 'businesses', me: 'me', 'print-request': 'home', 'admin-panel': '', privacy: '' };
+const NAVKEY = { home: 'home', families: 'families', businesses: 'businesses', register: 'me', business: 'businesses', me: 'me', 'print-request': 'home', 'admin-panel': '', privacy: '', pros: 'pros', shuls: 'shuls', gmachim: 'gmachim', numbers: 'numbers', 'add-gmach': 'gmachim', 'add-shul': 'shuls' };
 function render(focus) {
   const h = location.hash.slice(1); S.view = VIEWS[h] ? h : 'home';
   const ae = document.activeElement, keepId = !focus && ae && ae.id && document.getElementById('app').contains(ae) ? ae.id : '';
@@ -881,7 +901,7 @@ document.addEventListener('input', e => {
   if (t.dataset.adf && A().adForm) { A().adForm[t.dataset.adf] = t.value; }
   if (t.dataset.subf) { A().subForm[t.dataset.subf] = t.value; }
   if (t.dataset.admemail) { A().adminEmail = t.value; }
-  if (t.dataset.sf && A().setForm) { setPath(A().setForm, t.dataset.sf, t.type === 'number' ? Math.min(60, Math.max(3, +t.value || 8)) : t.value); }
+  if (t.dataset.sf && A().setForm) { setPath(A().setForm, t.dataset.sf, t.type === 'number' ? Math.min(+t.max || 60, Math.max(+t.min || 3, +t.value || 8)) : t.value); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && S.sheet) closeSheet();
@@ -901,7 +921,8 @@ document.addEventListener('change', async e => {
   if (t.id === 'agree') { S.reg.agree = t.checked; const b = document.querySelector('[data-act="submit-reg"]'); if (b) b.disabled = !t.checked; }
   if (t.id === 'updates') S.reg.updates = t.checked;
   if (t.name === 'plan') { S.biz2.plan = t.value; }
-  if (t.dataset.bbind === 'cat') { S.biz2.cat = t.value; renderBpv(); }
+  if (t.dataset.bbind === 'cat') { S.biz2.cat = t.value; render(); renderBpv(); }
+  if (t.id === 'b-emergency') { S.biz2.emergency = t.checked; renderBpv(); }
   if (t.id === 'b-agree') S.biz2.agree = t.checked;
   if (t.id === 'b-logo') {
     const f = t.files[0]; S.biz2.errors = {};
@@ -957,8 +978,8 @@ document.addEventListener('click', async e => {
   if (d.askdel) { a.confirm = d.askdel; render(); return; }
   if (d.del) {
     const [tbl, id] = d.del.split(':'); const key = (tbl === 'subscriptions' || tbl === 'admins') ? 'user_id' : 'id';
-    const media = tbl === 'ads' ? (a.data.ads.find(x => x.id === id) || {}).image_path : tbl === 'hero_images' ? (a.data.hero.find(x => x.id === id) || {}).path : '';
-    adminDo(async () => { await api.adminDelete(tbl, id, key); if (media) await api.removeMedia(media).catch(() => { }); }, 'נמחק').then(() => { if (tbl === 'ads' || tbl === 'hero_images') loadPublicMedia(); });
+    const media = tbl === 'ads' ? (a.data.ads.find(x => x.id === id) || {}).image_path : tbl === 'hero_images' ? (a.data.hero.find(x => x.id === id) || {}).path : tbl === 'synagogues' ? (a.data.synagogues.find(x => x.id === id) || {}).image_path : '';
+    adminDo(async () => { await api.adminDelete(tbl, id, key); if (media) await api.removeMedia(media).catch(() => { }); }, 'נמחק').then(() => { if (tbl === 'ads' || tbl === 'hero_images') loadPublicMedia(); if (window.loadCommunity && ['gmachim', 'synagogues', 'important_numbers'].includes(tbl)) window.loadCommunity(); });
     return;
   }
   if (d.fstatus) { adminDo(() => api.adminUpdate('families', d.id, { status: d.fstatus }), d.fstatus === 'approved' ? 'אושר ונוסף לאלפון' : 'הבקשה נדחתה'); return; }

@@ -98,6 +98,7 @@
         return ok(sb.from('families').insert(row).select().single());
       },
       async deleteFamily(id) { await ok(sb.from('families').delete().eq('id', id)); },
+      async uid() { const s = await session(); return s ? s.user.id : ''; },
       async upload(file, folder) {
         const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[file.type] || 'jpg';
         const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -110,6 +111,14 @@
         return ok(sb.from('businesses').insert(row).select().single());
       },
       submitPrintOrder: row => ok(sb.from('print_orders').insert(row)),
+
+      /* שלב 2: גמ"חים, בתי כנסת, מספרים חשובים */
+      gmachim: () => rpc('public_gmachim'),
+      synagogues: async () => (await rpc('public_synagogues')).map(s => ({ ...s, image_url: mediaUrl(s.image_path) })),
+      numbers: () => ok(sb.from('important_numbers').select('*').order('cat').order('sort').order('name')),
+      async submitRow(t, row) { return ok(sb.from(t).insert(row).select().single()); },
+      async myRows(t) { const s = await session(); if (!s || s.user.is_anonymous) return []; return ok(sb.from(t).select('*').eq('owner_id', s.user.id).order('created_at')); },
+      async adminList(t, order) { const d = await fetchAll(() => sb.from(t).select('*').order(order || 'created_at', { ascending: order === 'name' || order === 'sort' })); return d.map(r => r.image_path !== undefined ? { ...r, image_url: mediaUrl(r.image_path) } : r); },
 
       /* ניהול */
       async adminState() {
@@ -222,12 +231,20 @@
       },
       async deleteFamily(id) { D.families = D.families.filter(f => f.id !== id); return wait(true); },
       async upload(file) { return fileUrl(file); },
+      async uid() { return 'demo'; },
       async submitBusiness(row, logo) {
         const b = Object.assign({ id: uid(), status: 'pending', sponsored: false, created_at: now(), logo_path: logo ? await fileUrl(logo) : '' }, row);
         D.businesses.unshift(b);
         return wait(b, 400);
       },
       async submitPrintOrder(row) { D.orders.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 400); },
+
+      async gmachim() { return wait(D.gmachim.filter(g => g.status === 'approved').map(g => ({ ...g, phone: g.show_phone ? g.phone : '' })), 80); },
+      async synagogues() { return wait(D.synagogues.filter(s => s.status === 'approved').map(s => ({ ...s, image_url: s.image_path, gabbai_name: s.show_gabbai ? s.gabbai_name : '', gabbai_phone: s.show_gabbai ? s.gabbai_phone : '' })), 80); },
+      async numbers() { return wait(D.numbers, 50); },
+      async submitRow(t, row) { const r = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', created_at: now(), updated_at: now() }, row); D[TBL[t]].unshift(r); return wait(r, 300); },
+      async myRows(t) { return wait(me.real ? D[TBL[t]].filter(r => r.owner_id === 'me') : [], 80); },
+      async adminList(t) { return wait(D[TBL[t]].map(r => r.image_path !== undefined ? { ...r, image_url: r.image_path } : r), 80); },
 
       async adminState() { return wait({ stage: 'ready', email: 'admin@demo' }, 100); },
       async mfaEnroll() { return wait({ factorId: 'demo', qr: '', secret: 'DEMO' }); },
@@ -255,7 +272,7 @@
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };
-    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins' };
+    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers' };
     return api;
   }
 
@@ -327,6 +344,8 @@
         { id: 'o2', name: 'משפחת קליין, ישראל', phone: '052-7690412', address: 'הרימון 6', copies: 1, status: 'new', created_at: new Date(t0 - 3 * 864e5).toISOString() }
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
+      // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
+      gmachim: [], synagogues: [], numbers: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,

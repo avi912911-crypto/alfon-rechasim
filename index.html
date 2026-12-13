@@ -545,6 +545,40 @@ code{background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all
   #print-area .pr{display:flex;justify-content:space-between;gap:8pt;padding:2pt 0;border-bottom:.5pt solid #bbb;break-inside:avoid}
   #print-area .pw{font-size:8pt;margin-top:10pt;border-top:1pt solid #000;padding-top:4pt}
 }
+/* שלב 2: בעלי מקצוע, גמ"חים, בתי כנסת ומספרים חשובים */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 2px 6px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--surface);border-radius:999px;min-height:44px;padding:0 16px;font:inherit;font-size:15px;font-weight:500;color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:600}
+.cats.gm{grid-template-columns:repeat(7,minmax(0,1fr))}
+@media (max-width:1023px){.cats.gm{display:flex;overflow-x:auto;scrollbar-width:none;padding:4px 2px 8px}.cats.gm::-webkit-scrollbar{display:none}.cats.gm .cat{flex:0 0 104px;min-height:84px;font-size:14px;padding:8px}}
+.cat[aria-pressed="true"]{box-shadow:0 0 0 3px var(--tic,var(--primary))}
+.emb{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:#8A2A24;background:#FBE3E3;border-radius:999px;padding:2px 10px}
+.emb svg{width:14px;height:14px}
+.upd{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+.upd svg{width:14px;height:14px}
+.mcard{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--shadow);padding:14px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 14px;align-items:start}
+.mcard .bimg{width:72px;height:72px;border-radius:14px;overflow:hidden;background:var(--tbg,var(--mint));display:grid;place-items:center}
+.mcard .bimg svg{width:34px;height:34px}
+.mcard .bimg img{width:100%;height:100%;object-fit:cover}
+.mcard .nm{font-family:var(--font-head);font-size:18px;font-weight:600}
+.mcard .role{font-size:14px;color:var(--muted)}
+.mcard p{margin:4px 0 0;font-size:15px}
+.mcard .badges{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.mcard > .call{grid-column:3;grid-row:1;align-self:start}
+.mcard .bimg{grid-row:1}
+.mcard > .mini-kv,.mcard > .badges{grid-column:2/-1}
+.mcard .acts{grid-column:2/-1;display:flex;gap:6px;flex-wrap:wrap}
+.mcard .acts .btn{min-height:40px;padding:0 12px;font-size:14px;border-radius:999px}
+.mini-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:15px}
+.mini-kv dt{color:var(--muted);font-size:14px}
+.mini-kv dd{margin:0}
+@media (max-width:767px){.mcard .bimg{width:56px;height:56px}.mcard .acts{grid-column:1/-1}.mcard > .mini-kv,.mcard > .badges{grid-column:1/-1}.mini-kv{font-size:14px}}
+.numgroup h2{font-size:20px;margin:0 0 10px}
+.numlist{display:grid;gap:8px}
+.numrow{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.numcall{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--primary-2);color:#fff;font-weight:700;font-size:17px;text-decoration:none;white-space:nowrap}
+.numcall svg{width:18px;height:18px}
 </style>
 </head>
 <body>
@@ -598,7 +632,7 @@ code{background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all
   <div class="wrap">
     <a class="logo" href="#home" aria-label="אלפון רכסים, לעמוד הבית"><img src="logo.svg" alt="" width="54" height="41"><span><b>אלפון רכסים</b><small>הקהילה שלנו, במקום אחד</small></span></a>
     <nav class="mainnav" aria-label="ניווט ראשי">
-      <a href="#home" data-v="home">בית</a><a href="#families" data-v="families">אלפון משפחות</a><a href="#businesses" data-v="businesses">עסקים</a><a href="#businesses" data-gopro="1">בעלי מקצוע</a><a href="#home" class="soon" data-soon="בתי כנסת">בתי כנסת</a><a href="#home" class="soon" data-soon="גמ&quot;חים ושירותים">גמ"חים</a><a href="#home" class="soon" data-soon="מספרים חשובים">מספרים חשובים</a>
+      <a href="#home" data-v="home">בית</a><a href="#families" data-v="families">אלפון משפחות</a><a href="#businesses" data-v="businesses">עסקים</a><a href="#pros" data-v="pros">בעלי מקצוע</a><a href="#shuls" data-v="shuls">בתי כנסת</a><a href="#gmachim" data-v="gmachim">גמ"חים</a><a href="#numbers" data-v="numbers">מספרים חשובים</a>
     </nav>
     <a class="me-link" href="#me" data-v="me"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>האזור שלי</a>
     <button type="button" class="menu-btn" data-act="menu" aria-label="פתיחת התפריט" aria-haspopup="dialog"><svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -624,5 +658,6 @@ code{background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all
 <script src="config.js"></script>
 <script src="api.js"></script>
 <script src="app.js"></script>
+<script src="modules.js"></script>
 </body>
 </html>
