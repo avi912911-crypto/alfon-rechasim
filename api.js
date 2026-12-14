@@ -119,6 +119,12 @@
       async submitRow(t, row) { return ok(sb.from(t).insert(row).select().single()); },
       async myRows(t) { const s = await session(); if (!s || s.user.is_anonymous) return []; return ok(sb.from(t).select('*').eq('owner_id', s.user.id).order('created_at')); },
       async adminList(t, order) { const d = await fetchAll(() => sb.from(t).select('*').order(order || 'created_at', { ascending: order === 'name' || order === 'sort' })); return d.map(r => r.image_path !== undefined ? { ...r, image_url: mediaUrl(r.image_path) } : r); },
+      // שלב 3: מועדפים בחשבון, משפחות שמורות לפי כללי הפרטיות, ודיווח על טעות
+      async favList() { const s = await session(); if (!s || s.user.is_anonymous) return []; return (await ok(sb.from('favorites').select('kind,item_id').eq('user_id', s.user.id))).map(r => r.kind + ':' + r.item_id); },
+      async favAdd(k) { const [kind, item_id] = k.split(':'); const { error } = await sb.from('favorites').insert({ kind, item_id }); if (error && error.code !== '23505') throw error; },
+      async favDel(k) { const [kind, item_id] = k.split(':'); await ok(sb.from('favorites').delete().eq('kind', kind).eq('item_id', item_id)); },
+      familiesByIds: ids => rpc('alfon_by_ids', { p_ids: ids }),
+      report: row => ok(sb.from('reports').insert(row)),
 
       /* ניהול */
       async adminState() {
@@ -245,6 +251,11 @@
       async submitRow(t, row) { const r = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', created_at: now(), updated_at: now() }, row); D[TBL[t]].unshift(r); return wait(r, 300); },
       async myRows(t) { return wait(me.real ? D[TBL[t]].filter(r => r.owner_id === 'me') : [], 80); },
       async adminList(t) { return wait(D[TBL[t]].map(r => r.image_path !== undefined ? { ...r, image_url: r.image_path } : r), 80); },
+      async favList() { return wait(me.real ? D.favs.slice() : [], 50); },
+      async favAdd(k) { if (!D.favs.includes(k)) D.favs.push(k); return wait(true, 50); },
+      async favDel(k) { D.favs = D.favs.filter(x => x !== k); return wait(true, 50); },
+      async familiesByIds(ids) { const as = kindNow(); return wait(D.families.filter(f => f.status === 'approved' && ids.includes(f.id)).map(f => shortView(f, as)), 80); },
+      async report(row) { D.reports.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 300); },
 
       async adminState() { return wait({ stage: 'ready', email: 'admin@demo' }, 100); },
       async mfaEnroll() { return wait({ factorId: 'demo', qr: '', secret: 'DEMO' }); },
@@ -272,7 +283,7 @@
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };
-    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers' };
+    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports' };
     return api;
   }
 
@@ -345,7 +356,7 @@
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
       // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
-      gmachim: [], synagogues: [], numbers: [],
+      gmachim: [], synagogues: [], numbers: [], reports: [], favs: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,

@@ -20,12 +20,15 @@ const HOME_TILES = [
   { l: 'מספרים חשובים', i: 'phone', href: '#numbers', mod: 'numbers', c: ['#FBE3E3', '#B23A33'] }];
 const modOn = m => !m || ((S.settings.modules || {})[m] !== false);
 const tileSoon = t => !modOn(t.mod);
-// מועדפים: נשמרים רק במכשיר הזה (בשלב 3 יישמרו בחשבון)
+// מועדפים: נשמרים במכשיר, ולמי שמחובר גם בחשבון (extras.js)
 const FKEY = 'alfon_favs';
 const favs = () => { try { return new Set(JSON.parse(localStorage.getItem(FKEY) || '[]')); } catch (e) { return new Set(); } };
 const isFav = k => favs().has(k);
-function toggleFav(k) { const s = favs(); s.has(k) ? s.delete(k) : s.add(k); try { localStorage.setItem(FKEY, JSON.stringify([...s])); } catch (e) { } return s.has(k); }
+function toggleFav(k) { const s = favs(); s.has(k) ? s.delete(k) : s.add(k); try { localStorage.setItem(FKEY, JSON.stringify([...s])); } catch (e) { } if (window.favSync) window.favSync(k, s.has(k)); return s.has(k); }
 const starBtn = (k, label) => `<button type="button" class="star" data-fav="${esc(k)}" aria-pressed="${isFav(k)}" aria-label="שמירה במועדפים: ${esc(label)}">${ic('star')}</button>`;
+// רשומות שהוצגו על המסך, לשמירה באנשי קשר ולדיווח על טעות (רק מה שמותר לראות)
+const REC = {};
+const moreBtn = (k, label) => `<button type="button" class="mini morebtn" data-more="${esc(k)}" aria-label="עוד אפשרויות: ${esc(label)}">${ic('more')}</button>`;
 const avColor = s => { const c = (s || '').charCodeAt(0) || 0; return 'c' + (c % 5); };
 const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 120, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
 const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
@@ -88,7 +91,9 @@ function famRec(f, q = '', opt = {}) {
   const main = !gated && ph.find(p => !p[2]);
   const copy = main && !opt.preview ? `<button type="button" class="mini copybtn" data-copy="${esc(main[1])}" aria-label="העתקת המספר ${esc(main[1])}">${ic('copy')}</button>` : '';
   const star = f.id && !opt.preview ? starBtn('f:' + f.id, 'משפחת ' + f.last) : '';
-  return `<div class="rec"><span class="av ${avColor(f.last)}" aria-hidden="true">${esc((f.last || '?')[0])}</span><div><div class="nm">משפחת ${hl(f.last, q)}${f.first ? ', ' + hl(f.first, q) : ''}</div><div class="ad">${ic('pin')}${adLine}</div>${lines}</div><div class="side">${side}${copy}${star}</div></div>`;
+  const more = f.id && !opt.preview ? moreBtn('f:' + f.id, 'משפחת ' + f.last) : '';
+  if (f.id && !opt.preview) REC['f:' + f.id] = f;
+  return `<div class="rec"><span class="av ${avColor(f.last)}" aria-hidden="true">${esc((f.last || '?')[0])}</span><div><div class="nm">משפחת ${hl(f.last, q)}${f.first ? ', ' + hl(f.first, q) : ''}</div><div class="ad">${ic('pin')}${adLine}</div>${lines}</div><div class="side">${side}${copy}${star}${more}</div></div>`;
 }
 
 function bizCard(b, q = '') {
@@ -98,7 +103,8 @@ function bizCard(b, q = '') {
   const wa = /^05/.test(b.phone) ? `<a class="btn sm" href="https://wa.me/972${dig(b.phone).slice(1)}" target="_blank" rel="noopener">${ic('chat')}וואטסאפ</a>` : '';
   // ניווט: פותח את הכתובת באפליקציית המפות של הטלפון
   const navLink = b.address ? `<a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(where)}" target="_blank" rel="noopener">${ic('nav')}ניווט</a>` : '';
-  const acts = `<div class="acts">${wa}${navLink}${web}${b.id ? starBtn('b:' + b.id, b.name) : ''}</div>`;
+  if (b.id) REC['b:' + b.id] = b;
+  const acts = `<div class="acts">${wa}${navLink}${web}${b.id ? starBtn('b:' + b.id, b.name) + moreBtn('b:' + b.id, b.name) : ''}</div>`;
   const img = b.logo_url ? `<div class="bimg"><img src="${esc(b.logo_url)}" alt="" loading="lazy"></div>` : `<div class="bimg" aria-hidden="true" ${tint(b.cat)}><span style="color:var(--tic)">${esc((b.name || '?')[0])}</span></div>`;
   // "מאושר": כל עסק שמוצג באלפון אושר על ידי המנהלים. "ממומן": עסק ששילם על קידום
   const badges = `<div class="badges"><span class="okb">${ic('badge')}עסק מאושר</span>${b.sponsored ? '<span class="spb">ממומן</span>' : ''}${b.emergency ? `<span class="emb">${ic('clock')}שירות חירום</span>` : ''}</div>`;
@@ -511,7 +517,7 @@ function vMe() {
   const sub = S.me.subUntil ? `<section class="card"><h2>מנוי</h2><p style="margin:0">${ic('check', 'style="vertical-align:-4px;color:var(--ok)"')} חיפוש לפי רחוב פעיל עד ${esc(fmtDate(S.me.subUntil))}.</p></section>`
     : (S.settings.subLink ? `<section class="card"><h2>חיפוש לפי רחוב</h2><p class="muted" style="margin:0">מנויים יכולים לחפש באלפון גם לפי רחוב${S.settings.subPrice ? `, ב-${esc(S.settings.subPrice)}` : ''}. אחרי התשלום המנוי מופעל על ידי מנהל, לפי המייל שאיתו נכנסתם.</p><div><a class="btn" href="${esc(safeUrl(S.settings.subLink))}" target="_blank" rel="noopener">${ic('lock')}להצטרפות כמנוי</a></div></section>` : '');
   const f = m.family;
-  if (!f) return `<div class="wrap page" style="max-width:720px"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p></div><div style="display:grid;gap:24px"><section class="card"><h2>המשפחה שלכם עוד לא באלפון</h2><p class="muted" style="margin:0">ההרשמה לוקחת כמה דקות, ואתם בוחרים מה מוצג.</p><div><a class="btn primary" href="#register">הרשמת המשפחה</a></div></section>${sub}<div>${out}</div></div></div>`;
+  if (!f) return `<div class="wrap page" style="max-width:720px"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p></div><div style="display:grid;gap:24px"><section class="card"><h2>המשפחה שלכם עוד לא באלפון</h2><p class="muted" style="margin:0">ההרשמה לוקחת כמה דקות, ואתם בוחרים מה מוצג.</p><div><a class="btn primary" href="#register">הרשמת המשפחה</a></div></section>${window.meExtras ? window.meExtras() : ''}${sub}<div>${out}</div></div></div>`;
   const st = STATUS_HE[f.status] || STATUS_HE.pending;
   const v = Object.assign({ addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, f.vis);
   return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p></div>
@@ -520,6 +526,7 @@ function vMe() {
       <dl class="kv"><dt>שם</dt><dd>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</dd><dt>כתובת</dt><dd>${esc(`${f.street} ${f.house_num}`.trim() || '—')}</dd><dt>טלפון בית</dt><dd>${esc(f.home || '—')}</dd><dt>פלאפון 1</dt><dd>${f.m1 ? esc(f.m1) + (f.m1_name ? ' · ' + esc(f.m1_name) : '') : '—'}</dd><dt>פלאפון 2</dt><dd>${f.m2 ? esc(f.m2) + (f.m2_name ? ' · ' + esc(f.m2_name) : '') : '—'}</dd><dt>פקס</dt><dd>${esc(f.fax || '—')}</dd><dt>מייל</dt><dd>${esc(f.email || '—')}</dd><dt>אלפון מודפס</dt><dd>${f.in_print ? (f.print_phones ? 'כלולים, כולל טלפונים' : 'כלולים, בלי טלפונים') : 'לא כלולים'}</dd></dl>
       <div><button type="button" class="btn" data-act="edit">עריכת פרטים</button></div></section>
     <section class="card"><h2>מי רואה מה</h2>${FIELDS.map(([k, l]) => `<div class="f"><label for="me-${k}">${l}</label><select id="me-${k}" data-mevis="${k}"><option value="p" ${v[k] === 'p' ? 'selected' : ''}>כולם</option><option value="m" ${v[k] === 'm' ? 'selected' : ''}>רק תושבים רשומים ומאושרים</option><option value="h" ${v[k] === 'h' ? 'selected' : ''}>לא להציג</option></select></div>`).join('')}<span class="small muted">שינוי נשמר מיד.</span></section>
+    ${window.meExtras ? window.meExtras() : ''}
     ${sub}
     <section class="card"><h2>הסרה מהאלפון</h2>${m.confirmDelete ? `<div class="note wait">${ic('alert')}<div><b>למחוק את הרשומה לצמיתות?</b> היא תוסר מהאלפון מיד, ואי אפשר לשחזר אותה. עותקים מודפסים שכבר נשלחו לא ישתנו.</div></div><div class="actions" style="justify-content:flex-start"><button type="button" class="btn danger" data-act="do-delete">כן, למחוק</button><button type="button" class="btn" data-act="cancel-delete">ביטול</button></div>` : `<p class="muted" style="margin:0">אפשר להסיר את המשפחה מהאלפון בכל רגע.</p><div><button type="button" class="btn danger" data-act="ask-delete">הסרת הרשומה</button></div>`}</section>
     <div>${out} <a class="btn ghost sm" href="#privacy">מדיניות הפרטיות</a></div>
@@ -631,8 +638,8 @@ async function adminReload() {
   try {
     const d = await api.adminLoad();
     // שלב 2: גמ"חים, בתי כנסת ומספרים חשובים. אם אחת הרשימות לא נטענת, השאר ממשיכות לעבוד
-    const [g, s, n] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort')]);
-    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : [];
+    const [g, s, n, r] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports')]);
+    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : [];
     A().data = d;
     if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings)));
   }
@@ -878,6 +885,7 @@ function onEnter() {
 async function refreshMe() {
   try { S.me = await api.whoami(); } catch (e) { S.me = { kind: 'guest', real: false, email: '' }; }
   if (!paid()) S.street = '';
+  if (window.favPull) window.favPull();
 }
 async function reloadVisible() {
   if (S.view === 'families') loadFams();

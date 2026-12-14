@@ -64,13 +64,14 @@
   /* ================= גמ"חים ================= */
   const matchGm = (g, nq) => !nq || [g.name, g.descr, g.contact_name, g.address, g.hours, gmName(g.cat)].some(h => norm(h).includes(nq));
   function gmCard(g, q = '') {
+    if (g.id) REC['g:' + g.id] = g;
     const chips = [g.deposit ? 'נדרש פיקדון' : '', g.coordinate ? 'בתיאום מראש' : ''].filter(Boolean).map(c => `<span class="spb">${c}</span>`).join('');
     return `<article class="mcard"><div class="bimg" aria-hidden="true" ${gmTint(g.cat)}><span style="color:var(--tic)">${ic((GM_CATS.find(c => c[0] === g.cat) || GM_CATS[11])[2])}</span></div>
       <div><div class="nm">${hl(g.name, q)}</div><div class="role">${esc(gmName(g.cat))}${g.address ? ' · ' + esc(g.address) : ''}</div>
       ${g.descr ? `<p>${lines(g.descr)}</p>` : ''}</div>
       <dl class="mini-kv">${g.contact_name ? `<dt>איש קשר</dt><dd>${esc(g.contact_name)}</dd>` : ''}${g.hours ? `<dt>שעות</dt><dd>${lines(g.hours)}</dd>` : ''}${g.terms ? `<dt>תנאי השאלה</dt><dd>${lines(g.terms)}</dd>` : ''}${g.phone ? `<dt>טלפון</dt><dd><bdi>${esc(g.phone)}</bdi></dd>` : ''}</dl>
       <div class="badges">${chips}${upd(g.updated_at)}</div>
-      ${telBtn(g.phone, g.name)}<div class="acts">${navBtn(g.address)}${g.id ? starBtn('g:' + g.id, g.name) : ''}</div></article>`;
+      ${telBtn(g.phone, g.name)}<div class="acts">${navBtn(g.address)}${g.id ? starBtn('g:' + g.id, g.name) + moreBtn('g:' + g.id, g.name) : ''}</div></article>`;
   }
   function vGmachim() {
     if (!modOn('gmachim')) return soonPage('גמ"חים ושירותים', ART_HAND);
@@ -87,12 +88,13 @@
   /* ================= בתי כנסת ================= */
   const matchSh = (s, nq) => !nq || [s.name, s.hood, s.address, s.community, nusName(s.nusach), s.minyanim, s.shiurim].some(h => norm(h).includes(nq));
   function shCard(s, q = '') {
+    if (s.id) REC['s:' + s.id] = s;
     const img = s.image_url ? `<div class="bimg"><img src="${esc(s.image_url)}" alt="" loading="lazy"></div>` : `<div class="bimg" aria-hidden="true" style="--tbg:#E6ECFA;--tic:#3A57A0"><span style="color:var(--tic)">${ic('shul')}</span></div>`;
     const sub = [nusName(s.nusach) ? 'נוסח ' + nusName(s.nusach) : '', s.hood, s.address].filter(Boolean).map(esc).join(' · ');
     return `<article class="mcard">${img}<div><div class="nm">${hl(s.name, q)}</div>${sub ? `<div class="role">${sub}</div>` : ''}${s.community ? `<p>${esc(s.community)}</p>` : ''}</div>
       <dl class="mini-kv">${s.times_week ? `<dt>תפילות בחול</dt><dd>${lines(s.times_week)}</dd>` : ''}${s.times_shabbat ? `<dt>תפילות בשבת</dt><dd>${lines(s.times_shabbat)}</dd>` : ''}${s.minyanim ? `<dt>מניינים נוספים</dt><dd>${lines(s.minyanim)}</dd>` : ''}${s.shiurim ? `<dt>שיעורי תורה</dt><dd>${lines(s.shiurim)}</dd>` : ''}${s.access ? `<dt>נגישות</dt><dd>${esc(s.access)}</dd>` : ''}${s.gabbai_name || s.gabbai_phone ? `<dt>גבאי</dt><dd>${esc(s.gabbai_name)}${s.gabbai_phone ? ` · <bdi>${esc(s.gabbai_phone)}</bdi>` : ''}</dd>` : ''}</dl>
       <div class="badges">${upd(s.updated_at)}</div>
-      ${telBtn(s.gabbai_phone, 'הגבאי של ' + s.name)}<div class="acts">${navBtn(s.address)}${s.id ? starBtn('s:' + s.id, s.name) : ''}</div></article>`;
+      ${telBtn(s.gabbai_phone, 'הגבאי של ' + s.name)}<div class="acts">${navBtn(s.address)}${s.id ? starBtn('s:' + s.id, s.name) + moreBtn('s:' + s.id, s.name) : ''}</div></article>`;
   }
   function vShuls() {
     if (!modOn('shuls')) return soonPage('בתי כנסת', ART_SHUL);

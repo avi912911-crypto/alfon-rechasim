@@ -579,6 +579,17 @@ code{background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all
 .numrow{background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .numcall{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-radius:999px;background:var(--primary-2);color:#fff;font-weight:700;font-size:17px;text-decoration:none;white-space:nowrap}
 .numcall svg{width:18px;height:18px}
+/* שלב 3: עוד אפשרויות, דיווח, מועדפים */
+.opts{display:grid;gap:8px}
+.opt{display:flex;gap:14px;align-items:center;text-align:start;width:100%;min-height:64px;padding:12px 16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);font:inherit;color:var(--ink);cursor:pointer}
+.opt:hover{background:var(--mint)}
+.opt svg{width:26px;height:26px;color:var(--primary);flex:0 0 auto}
+.opt span{display:grid;gap:2px}
+.minirow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);color:var(--ink);text-decoration:none}
+.minirow svg{width:20px;height:20px;color:var(--primary)}
+.minirow bdi,.minirow .muted{margin-inline-start:auto;font-size:15px}
+.rec .n{white-space:nowrap;direction:ltr;unicode-bidi:isolate}
+@media (max-width:767px){.rec .side{display:grid;grid-template-columns:repeat(2,40px);justify-items:center;align-items:center;gap:2px}.rec .side > .call,.rec .side > .lockline,.rec .side > .gate-btn{grid-column:1/-1}}
 </style>
 </head>
 <body>
@@ -616,6 +627,9 @@ code{background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+  <symbol id="i-contact" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17a4.5 4.5 0 0 1 9 0"/></symbol>
   <symbol id="i-nav" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8z"/></symbol>
   <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-chev-l" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
@@ -659,5 +673,6 @@ code{background:var(--bg);padding:2px 6px;border-radius:4px;word-break:break-all
 <script src="api.js"></script>
 <script src="app.js"></script>
 <script src="modules.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>
