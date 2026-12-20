@@ -159,10 +159,10 @@ function heroHtml() {
   const ctrl = n > 1 ? `<button type="button" class="hbtn side prev" data-act="hero-prev" aria-label="התמונה הקודמת">${ic('chev-r')}</button><button type="button" class="hbtn side next" data-act="hero-next" aria-label="התמונה הבאה">${ic('chev-l')}</button>
     <div class="hero-ctrl"><div class="dots" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('')}</div><button type="button" class="hbtn small" data-act="hero-pause" aria-pressed="${!!S.heroPaused}" aria-label="${S.heroPaused ? 'המשך החלפת התמונות' : 'עצירת החלפת התמונות'}">${ic(S.heroPaused ? 'play' : 'pause')}</button></div>` : '';
   return `<section class="hero${S.hero.length ? ' photo' : ''}" aria-label="ברוכים הבאים"><div class="slides" aria-hidden="true">${slides}</div><div class="shade"></div>${ctrl}<div class="wrap">
-    <h1 class="hero-title">ברוכים הבאים לרכסים</h1><p class="hero-sub">הקהילה שלנו, במקום אחד</p>
+    <h1 class="hero-title">ברוכים הבאים לרכסים</h1>
   </div></section>
-  <div class="wrap hero-search"><div class="search"><label class="sr" for="hq">חיפוש באלפון</label><input id="hq" type="search" placeholder="${paid() ? 'חיפוש שם, משפחה, רחוב או עסק…' : 'חיפוש שם, משפחה או עסק…'}" value="${esc(S.q)}" autocomplete="off"><span class="go" aria-hidden="true">${ic('search')}</span></div>
-    <div class="seg" role="group" aria-label="מה לחפש">${[['all', 'הכל'], ['family', 'משפחות'], ['business', 'עסקים']].map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div></div>`;
+  <div class="wrap hero-search"><div class="search"><label class="sr" for="hq">חיפוש באלפון</label><input id="hq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hsug" placeholder="${paid() ? 'משפחה, רחוב, עסק, גמ&quot;ח או בית כנסת…' : 'משפחה, עסק, גמ&quot;ח או בית כנסת…'}" value="${esc(S.q)}" autocomplete="off"><span class="go" aria-hidden="true">${ic('search')}</span><ul id="hsug" class="sug" role="listbox" aria-label="הצעות" hidden></ul></div>
+    <div class="seg kinds" role="group" aria-label="מה לחפש">${HOME_KINDS.filter(k => !k[2] || modOn(k[2])).map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div></div>`;
 }
 function heroGo(d) {
   const n = heroCount(); if (n < 2) return; S.heroIdx = (S.heroIdx + d + n) % n;
@@ -182,8 +182,12 @@ function matchBiz(b, nq) { if (!nq) return true; return [b.name, b.role, b.descr
 function vHome() {
   return `${heroHtml()}<div class="wrap">${AD_A()}<div id="home-results">${homeResults()}</div></div>`;
 }
+// סוגי החיפוש בדף הבית. השלישי: חלק שהמנהל יכול להסתיר
+const HOME_KINDS = [['all', 'הכל'], ['family', 'משפחות'], ['business', 'עסקים'], ['pro', 'בעלי מקצוע', 'pros'], ['gmach', 'גמ"חים', 'gmachim'], ['shul', 'בתי כנסת', 'shuls']];
+const famKind = () => S.homeKind === 'all' || S.homeKind === 'family';
 function homeResults() {
   const nq = norm(S.q);
+  if (!nq && window.homeIdle) return window.homeIdle();
   if (!nq) {
     const rec = recentList();
     const spons = S.biz.filter(b => b.sponsored).slice(0, 4);
@@ -202,24 +206,28 @@ function homeResults() {
     <a class="act-row" href="#me"><span class="ico">${ic('user')}</span><span><b>האזור שלי</b><span>עדכון או מחיקה של הפרטים</span></span></a></div></section>`;
   }
   const H = S.home;
-  const fams = S.homeKind === 'business' ? [] : H.rows;
-  const famTotal = S.homeKind === 'business' ? 0 : H.total;
-  const biz = S.homeKind === 'family' ? [] : S.biz.filter(b => matchBiz(b, nq));
+  const K = S.homeKind;
+  const fams = famKind() ? H.rows : [];
+  const famTotal = famKind() ? H.total : 0;
+  const hits = S.biz.filter(b => matchBiz(b, nq));
+  const biz = K === 'all' || K === 'business' ? hits.filter(b => b.cat !== 'pro') : [];
+  const pros = (K === 'all' || K === 'pro') && modOn('pros') ? hits.filter(b => b.cat === 'pro') : [];
   // גמ"חים, בתי כנסת ומספרים חשובים (modules.js)
-  const more = S.homeKind === 'all' && window.moreResults ? window.moreResults(nq) : { count: 0, html: '' };
-  const total = famTotal + biz.length + more.count;
-  if (H.loading && !fams.length && !biz.length && !more.count) return `<section class="section"><div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
+  const more = window.moreResults ? window.moreResults(nq, K) : { count: 0, html: '' };
+  const total = famTotal + biz.length + pros.length + more.count;
+  const grp = (title, href, n, html) => `<div class="rgroup"><div class="section-head"><h3>${title} <span class="count">${n}</span></h3>${href ? `<a class="btn ghost sm" href="${href}">לכולם</a>` : ''}</div>${html}</div>`;
+  if (H.loading && !fams.length && !biz.length && !pros.length && !more.count) return `<section class="section"><div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
   return `<section class="section" aria-label="תוצאות"><div class="section-head"><h2>תוצאות</h2><span class="count" aria-live="polite">${total} תוצאות</span></div>${
-    total ? `${human() || !fams.length ? '' : gateBar()}${fams.length ? `<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>${famTotal > fams.length ? `<p><a class="btn ghost" href="#families" data-carry="1">לכל ${famTotal} המשפחות</a></p>` : ''}` : ''}${biz.length ? `<h3 style="margin:24px 0 12px">עסקים</h3><div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>` : ''}${more.html}`
+    total ? `${fams.length ? grp('משפחות', famTotal > fams.length ? '#families' : '', famTotal, `${human() ? '' : gateBar()}<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>`) : ''}${biz.length ? grp('עסקים', biz.length > 4 ? '#businesses' : '', biz.length, `<div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${pros.length ? grp('בעלי מקצוע', pros.length > 4 ? '#pros' : '', pros.length, `<div class="bgrid">${pros.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${more.html}`
       : `<div class="empty">${ic('search')}<b>לא מצאנו את "${esc(S.q)}"</b><span class="muted">אפשר לנסות כתיב אחר, רק שם משפחה, או לחפש בכל הקטגוריות.</span><button type="button" class="btn" data-act="clear-home">ניקוי החיפוש</button></div>`}</section>`;
 }
 async function loadHome() {
   const H = S.home, my = ++H.seq;
-  if (!norm(S.q) || S.homeKind === 'business') { H.rows = []; H.total = 0; H.loading = false; paintHome(); return; }
+  if (!norm(S.q) || !famKind()) { H.rows = []; H.total = 0; H.loading = false; paintHome(); if (window.paintSug) window.paintSug(); return; }
   H.loading = true; paintHome();
   try { const r = await api.searchFamilies({ q: S.q, limit: 6 }); if (my !== H.seq) return; H.rows = r.rows; H.total = r.total; if (r.total) saveRecent(S.q); }
   catch (e) { if (my !== H.seq) return; H.rows = []; H.total = 0; fail(e); }
-  H.loading = false; paintHome();
+  H.loading = false; paintHome(); if (window.paintSug) window.paintSug();
 }
 function paintHome() { const el = document.getElementById('home-results'); if (el) el.innerHTML = homeResults(); }
 

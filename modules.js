@@ -25,8 +25,8 @@
     if (s.status === 'fulfilled') M.sh = s.value || [];
     if (n.status === 'fulfilled') M.nums = n.value || [];
     M.loaded = true;
-    if (['shuls', 'gmachim', 'numbers'].includes(S.view)) render();
-    else if (S.view === 'home' && norm(S.q)) paintHome();
+    if (['shuls', 'gmachim', 'numbers', 'minyan'].includes(S.view)) render();
+    else if (S.view === 'home') paintHome();
   }
   window.loadCommunity = loadCommunity;
 
@@ -204,12 +204,12 @@
   }
 
   /* ================= חיפוש מדף הבית ================= */
-  window.moreResults = nq => {
+  window.moreResults = (nq, kind = 'all') => {
     if (!nq) return { count: 0, html: '' };
-    const g = modOn('gmachim') ? M.gm.filter(x => matchGm(x, nq)) : [];
-    const s = modOn('shuls') ? M.sh.filter(x => matchSh(x, nq)) : [];
-    const n = modOn('numbers') ? M.nums.filter(x => matchNum(x, nq)) : [];
-    const sec = (title, href, arr, fn, wrap) => arr.length ? `<div class="section-head" style="margin-top:24px"><h3 style="margin:0">${title}</h3>${arr.length > 4 ? `<a class="btn ghost sm" href="${href}">לכל ${arr.length}</a>` : ''}</div><div class="${wrap}">${arr.slice(0, 4).map(x => fn(x, S.q)).join('')}</div>` : '';
+    const g = modOn('gmachim') && (kind === 'all' || kind === 'gmach') ? M.gm.filter(x => matchGm(x, nq)) : [];
+    const s = modOn('shuls') && (kind === 'all' || kind === 'shul') ? M.sh.filter(x => matchSh(x, nq)) : [];
+    const n = modOn('numbers') && kind === 'all' ? M.nums.filter(x => matchNum(x, nq)) : [];
+    const sec = (title, href, arr, fn, wrap) => arr.length ? `<div class="rgroup"><div class="section-head"><h3>${title} <span class="count">${arr.length}</span></h3>${arr.length > 4 ? `<a class="btn ghost sm" href="${href}">לכולם</a>` : ''}</div><div class="${wrap}">${arr.slice(0, 4).map(x => fn(x, S.q)).join('')}</div></div>` : '';
     return { count: g.length + s.length + n.length, html: sec('גמ"חים', '#gmachim', g, gmCard, 'bgrid') + sec('בתי כנסת', '#shuls', s, shCard, 'bgrid') + sec('מספרים חשובים', '#numbers', n, numRow, 'numlist') };
   };
 
