@@ -162,7 +162,7 @@ function heroHtml() {
     <h1 class="hero-title">ברוכים הבאים לרכסים</h1>
   </div></section>
   <div class="wrap hero-search"><div class="search"><label class="sr" for="hq">חיפוש באלפון</label><input id="hq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hsug" placeholder="${paid() ? 'משפחה, רחוב, עסק, גמ&quot;ח או בית כנסת…' : 'משפחה, עסק, גמ&quot;ח או בית כנסת…'}" value="${esc(S.q)}" autocomplete="off"><span class="go" aria-hidden="true">${ic('search')}</span><ul id="hsug" class="sug" role="listbox" aria-label="הצעות" hidden></ul></div>
-    <div class="seg kinds" role="group" aria-label="מה לחפש">${HOME_KINDS.filter(k => !k[2] || modOn(k[2])).map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div></div>`;
+    <div class="seg kinds" role="group" aria-label="מה לחפש"${(S.q || '').trim() ? '' : ' hidden'}>${HOME_KINDS.filter(k => !k[2] || modOn(k[2])).map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div></div>`;
 }
 function heroGo(d) {
   const n = heroCount(); if (n < 2) return; S.heroIdx = (S.heroIdx + d + n) % n;

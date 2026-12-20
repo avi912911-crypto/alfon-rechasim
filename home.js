@@ -154,6 +154,7 @@
   }
   function paintSug() {
     const box = document.getElementById('hsug'), inp = document.getElementById('hq'); if (!box || !inp) return;
+    const kinds = document.querySelector('.seg.kinds'); if (kinds) kinds.hidden = !(inp.value || '').trim();
     sugItems = document.activeElement === inp ? buildSug() : []; sugIdx = Math.min(sugIdx, sugItems.length - 1);
     box.hidden = !sugItems.length; inp.setAttribute('aria-expanded', String(!!sugItems.length));
     box.innerHTML = sugItems.map(([type, label], i) => `<li role="option" id="hs-${i}" aria-selected="${i === sugIdx}" data-sug="${i}"><span class="st">${type}</span><span>${hl(label, S.q.trim())}</span></li>`).join('');
