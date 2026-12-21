@@ -352,6 +352,7 @@ details.more-opts[open] summary svg{transform:rotate(180deg)}
 .ad-d{position:fixed;inset:auto 0 0 0;z-index:35;background:var(--accent-soft);border-top:1px solid var(--accent-line);min-height:64px;display:flex;align-items:center}
 .ad-d .wrap{display:flex;gap:var(--s16);align-items:center;justify-content:space-between;width:100%;padding-block:8px}
 .ad-d .t{font-weight:700}
+.ad-d .wrap>div{min-width:0;overflow-wrap:anywhere}.ad-d .wrap>.btn,.ad-d .wrap>a{flex:none}
 main{padding-bottom:96px}
 @media (max-width:767px){.ad-d{bottom:calc(64px + env(safe-area-inset-bottom,0px));min-height:56px}.ad-d .btn{min-height:40px;padding:0 12px}.ad-d .muted{display:none}main{padding-bottom:170px!important}.toast{bottom:calc(140px + env(safe-area-inset-bottom,0px))!important}}
 .spec{background:var(--bg);border-radius:var(--r-btn);padding:var(--s12) var(--s16);font-size:14px;display:grid;gap:4px}
@@ -622,6 +623,18 @@ svg.dt .dt-f{fill:currentColor;fill-opacity:.2;stroke:none}
 .mini:disabled{opacity:.35;cursor:default}
 @media (prefers-reduced-motion:reduce){.tile2,.ucard,.jcard,.tile2 .tico{transition:none}}
 
+/* נגישות (20.12) */
+.skip{position:fixed;top:-80px;inset-inline-start:12px;z-index:1000;background:var(--primary);color:#fff;padding:12px 18px;border-radius:var(--r-btn);font-weight:700;text-decoration:none}
+.skip:focus{top:12px}
+.hero .hero-title{text-shadow:0 0 2px rgba(0,0,0,.55),0 2px 16px rgba(0,0,0,.5)}
+.hero .shade{background:linear-gradient(180deg,rgba(4,40,29,.12) 0%,rgba(4,40,29,.42) 50%,rgba(4,40,29,.66) 100%)}
+.a11y-foot{display:flex;justify-content:center;gap:10px;margin:32px 0 8px;font-size:16px;color:var(--muted)}
+.a11y-foot a{color:var(--primary)}
+[role="dialog"]:focus{outline:none}
+.status.ok{color:#0E6B4A}
+.card.policy{max-height:none;overflow:visible;font-size:16px;line-height:1.7}
+.card.policy b{display:block;margin-top:16px}
+
 /* Print: blocked for visitors, allowed only from admin */
 #print-area{display:none}
 @media print{
@@ -685,6 +698,7 @@ svg.dt .dt-f{fill:currentColor;fill-opacity:.2;stroke:none}
 </style>
 </head>
 <body>
+<a class="skip" href="#app">דילוג לתוכן</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-ridge" viewBox="0 0 24 24"><path d="M2 19l6-9 4 5 3-3.5L22 19z"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
@@ -769,5 +783,6 @@ svg.dt .dt-f{fill:currentColor;fill-opacity:.2;stroke:none}
 <script src="modules.js"></script>
 <script src="extras.js"></script>
 <script src="home.js"></script>
+<script src="a11y.js"></script>
 </body>
 </html>

@@ -121,12 +121,12 @@ const adHref = x => safeUrl(x.link) || (x.phone ? `tel:${dig(x.phone)}` : '');
 function adImg(x, cls, tag) {
   const h = adHref(x);
   const inner = `<img src="${esc(x.image_url)}" alt="${esc(x.name)}${x.line ? ' · ' + esc(x.line) : ''}" loading="lazy"><span class="adtag ontop">פרסומת${tag ? ' · ' + tag : ''}</span>`;
-  return h ? `<a class="${cls} ad-img" href="${esc(h)}" ${/^https?:/.test(h) ? 'target="_blank" rel="noopener sponsored"' : ''} aria-label="פרסומת: ${esc(x.name)}">${inner}</a>` : `<aside class="${cls} ad-img" aria-label="פרסומת">${inner}</aside>`;
+  return h ? `<a class="${cls} ad-img" href="${esc(h)}" ${/^https?:/.test(h) ? 'target="_blank" rel="noopener sponsored"' : ''} aria-label="פרסומת: ${esc(x.name)}">${inner}</a>` : `<aside class="${cls} ad-img" aria-label="פרסומת: ${esc(x.name)}">${inner}</aside>`;
 }
 const phoneBtn = (x, label) => x.phone ? `<a class="btn sm" href="tel:${dig(x.phone)}">${ic('phone')}${esc(label || x.phone)}</a>` : (safeUrl(x.link) ? `<a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener sponsored">לפרטים</a>` : '');
-const AD_A = () => { const x = pickAd('A', 0); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-a', 'A'); return `<aside class="ad-a" aria-label="פרסומת"><div class="ad-logo" aria-hidden="true">${esc(x.name[0])}</div><div><span class="adtag">פרסומת</span><div class="t">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div></div>${phoneBtn(x)}</aside>`; };
-const AD_B = () => { const x = pickAd('B', 1); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-b', ''); return `<aside class="ad-b" aria-label="פרסומת"><span class="adtag">פרסומת</span><div class="big">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div>${phoneBtn(x, 'התקשרו')}</aside>`; };
-const AD_C = n => { const l = S.ads.filter(a => (a.slots || []).includes('C')); if (!l.length) return ''; const x = l[(n + S.adIdx) % l.length]; if (x.image_url) return adImg(x, 'ad-c', ''); return `<aside class="ad-c" aria-label="פרסומת"><div><span class="adtag">פרסומת</span><div><b>${esc(x.name)}</b> · ${esc(x.line)}</div></div>${phoneBtn(x)}</aside>`; };
+const AD_A = () => { const x = pickAd('A', 0); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-a', 'A'); return `<aside class="ad-a" aria-label="פרסומת: ${esc(x.name)}"><div class="ad-logo" aria-hidden="true">${esc(x.name[0])}</div><div><span class="adtag">פרסומת</span><div class="t">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div></div>${phoneBtn(x)}</aside>`; };
+const AD_B = () => { const x = pickAd('B', 1); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-b', ''); return `<div class="ad-b" role="group" aria-label="פרסומת: ${esc(x.name)}"><span class="adtag">פרסומת</span><div class="big">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div>${phoneBtn(x, 'התקשרו')}</div>`; };
+const AD_C = n => { const l = S.ads.filter(a => (a.slots || []).includes('C')); if (!l.length) return ''; const x = l[(n + S.adIdx) % l.length]; if (x.image_url) return adImg(x, 'ad-c', ''); return `<div class="ad-c" role="group" aria-label="פרסומת: ${esc(x.name)}"><div><span class="adtag">פרסומת</span><div><b>${esc(x.name)}</b> · ${esc(x.line)}</div></div>${phoneBtn(x)}</div>`; };
 function renderFixedAds() {
   const hide = S.view === 'admin-panel';
   const side = (id, x) => {
@@ -135,6 +135,7 @@ function renderFixedAds() {
     el.hidden = false; const h = adHref(x); el.href = h || '#businesses';
     if (/^https?:/.test(h)) { el.target = '_blank'; el.rel = 'noopener sponsored'; } else { el.removeAttribute('target'); }
     el.classList.toggle('ad-img', !!x.image_url);
+    el.setAttribute('aria-label', `פרסומת: ${x.name}${x.phone ? ', ' + x.phone : ''}`);
     el.innerHTML = x.image_url ? `<img src="${esc(x.image_url)}" alt="${esc(x.name)}"><span class="adtag ontop">פרסומת</span>`
       : `<span class="adtag">פרסומת</span><div class="ad-logo" aria-hidden="true">${esc(x.name[0])}</div><div class="big">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div>${x.phone ? `<span class="btn sm primary">${ic('phone')}${esc(x.phone)}</span>` : ''}`;
   };
@@ -245,7 +246,7 @@ function vFamilies() {
   const L = 'אבגדהוזחטיכלמנסעפצקרשת'.split(''); const have = new Set(S.letters);
   return `${pageBanner('אלפון משפחות', 'מוצאים בקלות, נשארים בקשר.', ART_HOMES)}<div class="wrap">
   <div class="fam">
-    <aside class="filters" aria-label="${paid() ? 'סינון ופרסומת' : 'פרסומת'}">${filterControls('d-')}${AD_B()}</aside>
+    <aside class="filters" aria-label="סינון ופרסומת">${filterControls('d-')}${AD_B()}</aside>
     <section aria-label="רשימת המשפחות">
       <div class="toolbar">
         <div class="row1"><div class="search"><label class="sr" for="fq">חיפוש משפחה</label>${ic('search')}<input id="fq" type="search" placeholder="${paid() ? 'שם משפחה, שם פרטי או רחוב' : 'שם משפחה או שם פרטי'}" value="${esc(S.q)}" autocomplete="off"></div>${paid() ? `<button type="button" class="btn filter-btn" data-act="open-sheet" aria-haspopup="dialog">${ic('filter')}סינון</button>` : ''}</div>
@@ -307,7 +308,7 @@ function openDrawer() {
   S.sheet = 'menu';
   const cur = NAVKEY[S.view];
   const item = (href, icon, label, c, extra = '') => `<a href="${href}" ${extra}><span class="ico" style="background:${c[0]};color:${c[1]}">${ic(icon)}</span>${label}${/data-soon/.test(extra) ? '<span class="soon-tag">בקרוב</span>' : ''}</a>`;
-  document.getElementById('sheet-root').innerHTML = `<div class="drawer-back" data-act="close-sheet"></div><nav class="drawer" role="dialog" aria-modal="true" aria-label="תפריט">
+  document.getElementById('sheet-root').innerHTML = `<div class="drawer-back" data-act="close-sheet"></div><div class="drawer" role="dialog" aria-modal="true" aria-label="תפריט"><nav aria-label="תפריט ראשי" style="display:contents">
     <div class="dh"><span class="logo"><img src="logo.svg" alt="" width="46" height="35"><span><b>אלפון רכסים</b></span></span><button type="button" class="mini" data-act="close-sheet" aria-label="סגירת התפריט">${ic('x')}</button></div>
     ${item('#home', 'home', 'בית', ['#DDF3E9', '#07543D'], cur === 'home' ? 'aria-current="page"' : '')}
     ${HOME_TILES.map(t => item(tileSoon(t) ? '#home' : t.href, t.i, t.l, t.c, tileSoon(t) ? `data-soon="${esc(t.l)}"` : (t.href === '#' + S.view ? 'aria-current="page"' : ''))).join('')}
@@ -316,7 +317,8 @@ function openDrawer() {
     ${item('#register', 'plus', 'הרשמת המשפחה', ['#F1EFE9', '#5E5A50'])}
     ${item('#business', 'store', 'רישום עסק', ['#F1EFE9', '#5E5A50'])}
     ${item('#privacy', 'shield', 'מדיניות הפרטיות', ['#F1EFE9', '#5E5A50'])}
-  </nav>`;
+    ${item('#accessibility', 'user', 'הצהרת נגישות', ['#F1EFE9', '#5E5A50'])}
+  </nav></div>`;
   const b = document.querySelector('.drawer [data-act="close-sheet"]'); if (b) b.focus();
 }
 function closeDrawer() { if (S.sheet === 'menu') { S.sheet = false; document.getElementById('sheet-root').innerHTML = ''; } }
@@ -425,7 +427,7 @@ function regRow() {
 }
 function vRegister() {
   const r = S.reg, e = r.errors;
-  if (r.done) return `<div class="wrap page" style="max-width:720px"><div class="card">${r.editId
+  if (r.done) return `<div class="wrap page" style="max-width:720px"><h1 class="sr">${r.editId ? 'עדכון פרטי המשפחה' : 'הרשמת המשפחה לאלפון'}</h1><div class="card">${r.editId
     ? (r.pendingAgain ? `<div class="note wait">${ic('clock')}<div><b>השינויים נשמרו.</b><br>שיניתם שם או כתובת, ולכן הרשומה תחזור לאלפון אחרי אישור מנהל.</div></div>` : `<div class="note ok">${ic('check')}<div><b>השינויים נשמרו ומופיעים באלפון.</b></div></div>`)
     : `<div class="note wait">${ic('clock')}<div><b>הבקשה נשלחה וממתינה לאישור מנהל.</b><br>אחד ממנהלי האלפון יבדוק את הפרטים. את מצב הבקשה רואים באזור האישי.</div></div>`}
     <div class="actions"><a class="btn" href="#home">לעמוד הבית</a><a class="btn primary" href="#me">לאזור שלי</a></div></div></div>`;
@@ -435,11 +437,11 @@ function vRegister() {
     return `<div class="wrap page"><div class="intro"><div><h1>גם המשפחה שלכם באלפון?</h1><p class="lead">מוסיפים את הפרטים פעם אחת, ובוחרים בדיוק מה השכנים יוכלו לראות.</p>
     <ul class="benefits"><li>${ic('check')}<span>בלי סיסמה. נכנסים עם קוד שנשלח למייל${CFG.googleLogin || !api.live ? ', או עם חשבון גוגל' : ''}.</span></li><li>${ic('check')}<span>לכל פרט בוחרים מי רואה אותו: כולם, רק רשומים, או אף אחד.</span></li><li>${ic('check')}<span>הכתובת נבחרת מרשימת הרחובות הרשמית, ואם הרחוב חסר מקלידים אותו.</span></li><li>${ic('check')}<span>אפשר לשנות או למחוק בכל רגע מהאזור האישי.</span></li></ul>
     <button type="button" class="btn primary" data-act="reg-start">מתחילים בהרשמה</button></div>
-    <div class="list" aria-hidden="true">${famRec(sample, '', { preview: true, as: 'member' })}</div></div></div>`;
+    <div class="list" aria-hidden="true" inert>${famRec(sample, '', { preview: true, as: 'member' })}</div></div></div>`;
   }
   const titles = ['כניסה', 'פרטי המשפחה', 'מי יראה מה', 'אישור ושליחה'];
   const prog = r.editId ? `<div class="progress"><span class="lbl">עריכת פרטים · ${titles[r.step]}</span></div>` : `<div class="progress"><span class="lbl">שלב ${r.step + 1} מתוך 4 · ${titles[r.step]}</span><div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${r.step + 1}" aria-label="התקדמות ההרשמה"><i style="width:${(r.step + 1) * 25}%"></i></div></div>`;
-  if (r.step === 0) return `<div class="wrap page"><div style="display:grid;gap:16px;max-width:560px">${prog}${loginBox('כניסה', 'כדי שרק אתם תוכלו לעדכן או למחוק את הפרטים בהמשך.')}<div><button type="button" class="btn ghost" data-act="reg-back">חזרה</button></div></div></div>`;
+  if (r.step === 0) return `<div class="wrap page"><h1 class="sr">הרשמת המשפחה לאלפון</h1><div style="display:grid;gap:16px;max-width:560px">${prog}${loginBox('כניסה', 'כדי שרק אתם תוכלו לעדכן או למחוק את הפרטים בהמשך.')}<div><button type="button" class="btn ghost" data-act="reg-back">חזרה</button></div></div></div>`;
   let b = '';
   if (r.step === 1) {
     const inp = (id, key, label, extra = '') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" data-bind="${key}" value="${esc(r[key])}" ${extra} aria-describedby="${id}-e" ${e[key] ? 'aria-invalid="true"' : ''}>${err(e[key], id + '-e')}</div>`;
@@ -467,7 +469,7 @@ function vRegister() {
     <label class="check"><input type="checkbox" id="agree" ${r.agree ? 'checked' : ''}><span><b>קראתי והבנתי את <a href="#privacy" target="_blank">מדיניות הפרטיות</a></b>, ואני מסכים לפרסום הפרטים לפי מה שבחרתי.</span></label>
     <label class="check"><input type="checkbox" id="updates" ${r.updates ? 'checked' : ''}><span>אשמח לקבל עדכונים קהילתיים במייל (לא חובה)</span></label>
     <div class="actions"><button type="button" class="btn" data-go="2">חזרה</button><button type="button" class="btn primary" data-act="submit-reg" ${r.agree && !r.busy ? '' : 'disabled'}>${r.busy ? 'שולח…' : 'שליחה לאישור'}</button></div>`;
-  return `<div class="wrap page"><div class="flow"><section class="card" aria-label="הרשמת משפחה">${prog}${b}</section>
+  return `<div class="wrap page"><h1 class="sr">${r.editId ? 'עדכון פרטי המשפחה' : 'הרשמת המשפחה לאלפון'}</h1><div class="flow"><section class="card" aria-label="הרשמת משפחה">${prog}${b}</section>
     <aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך זה ייראה באלפון</span><div class="seg" role="group" aria-label="כך רואה" style="justify-self:start">${[['human', 'מבקר'], ['member', 'תושב רשום']].map(([k, l]) => `<button type="button" data-pvas="${k}" aria-pressed="${S.pvAs === k}">${l}</button>`).join('')}</div><div id="pv-side"></div></aside></div></div>`;
 }
 function renderPv() {
@@ -537,7 +539,7 @@ function vMe() {
     ${window.meExtras ? window.meExtras() : ''}
     ${sub}
     <section class="card"><h2>הסרה מהאלפון</h2>${m.confirmDelete ? `<div class="note wait">${ic('alert')}<div><b>למחוק את הרשומה לצמיתות?</b> היא תוסר מהאלפון מיד, ואי אפשר לשחזר אותה. עותקים מודפסים שכבר נשלחו לא ישתנו.</div></div><div class="actions" style="justify-content:flex-start"><button type="button" class="btn danger" data-act="do-delete">כן, למחוק</button><button type="button" class="btn" data-act="cancel-delete">ביטול</button></div>` : `<p class="muted" style="margin:0">אפשר להסיר את המשפחה מהאלפון בכל רגע.</p><div><button type="button" class="btn danger" data-act="ask-delete">הסרת הרשומה</button></div>`}</section>
-    <div>${out} <a class="btn ghost sm" href="#privacy">מדיניות הפרטיות</a></div>
+    <div>${out} <a class="btn ghost sm" href="#privacy">מדיניות הפרטיות</a> <a class="btn ghost sm" href="#accessibility">הצהרת נגישות</a></div>
   </div>
   <aside class="pv-col" style="position:static"><span class="cap">כך רואים אתכם</span><div class="seg" role="group" aria-label="כך רואה" style="justify-self:start">${[['human', 'מבקר'], ['member', 'תושב רשום']].map(([k, l]) => `<button type="button" data-pvas="${k}" aria-pressed="${S.pvAs === k}">${l}</button>`).join('')}</div><div class="list">${famRec(api.shortView(f, S.pvAs), '', { preview: true, as: S.pvAs })}</div></aside></div></div>`;
 }
@@ -573,15 +575,15 @@ function vBusinesses() {
 function vBusiness() {
   const b = S.biz2, e = b.errors, ST = S.settings;
   const pay = safeUrl(ST.bizPayLink);
-  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h2>הבקשה נשלחה</h2><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח של יופיי. אחרי התשלום מנהל יאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.'}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}לתשלום ביופיי</a>` : ''}</div></div></div>`;
+  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1 style="font-size:24px">הבקשה נשלחה</h1><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח של יופיי. אחרי התשלום מנהל יאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.'}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}לתשלום ביופיי</a>` : ''}</div></div></div>`;
   const price = ST.bizPrice ? esc(ST.bizPrice) : 'המחיר יימסר בהמשך';
   const plans = `<div class="plans" role="radiogroup" aria-label="מסלול">
-    <label class="plan"><span class="tier">עסק בסיסי</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="basic" ${b.plan === 'basic' ? 'checked' : ''}><h3>כרטיס רגיל</h3></span><span>שם העסק, תחום, תיאור, טלפון וכתובת.</span><span class="price">${price}</span></label>
-    <label class="plan"><span class="tier">עסק מקודם</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="promoted" ${b.plan === 'promoted' ? 'checked' : ''}><h3>נראות מוגברת</h3></span><span>כרטיס מודגש, לוגו ומיקומים ממומנים.</span><span class="price">${price}</span></label></div>`;
+    <label class="plan"><span class="tier">עסק בסיסי</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="basic" ${b.plan === 'basic' ? 'checked' : ''}><b style="font-size:18px">כרטיס רגיל</b></span><span>שם העסק, תחום, תיאור, טלפון וכתובת.</span><span class="price">${price}</span></label>
+    <label class="plan"><span class="tier">עסק מקודם</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="promoted" ${b.plan === 'promoted' ? 'checked' : ''}><b style="font-size:18px">נראות מוגברת</b></span><span>כרטיס מודגש, לוגו ומיקומים ממומנים.</span><span class="price">${price}</span></label></div>`;
   if (b.step === -1) return `<div class="wrap page"><div class="intro" style="align-items:start"><div><h1>העסק שלכם, קרוב יותר לתושבי רכסים</h1><p class="lead">רישום בתשלום מאובטח דרך יופיי. העסק עולה לאוויר אחרי אישור מנהל. פתוח גם לעסקים מחוץ לרכסים.</p>
     <ul class="benefits"><li>${ic('search')}<span>הופעה בחיפוש המקומי של האלפון</span></li><li>${ic('phone')}<span>כרטיס עסק עם פרטי התקשרות וחיוג בלחיצה</span></li><li>${ic('store')}<span>אפשרות למסלול מקודם עם נראות בולטת</span></li></ul></div>
     <div style="display:grid;gap:16px">${plans}<button type="button" class="btn primary" data-act="biz-start">המשך לפרטי העסק</button></div></div></div>`;
-  if (b.step === -2) return `<div class="wrap page"><div style="display:grid;gap:16px;max-width:560px">${loginBox('כניסה', 'כדי שתוכלו לעדכן את פרטי העסק בהמשך.')}<div><button type="button" class="btn ghost" data-act="biz-back">חזרה</button></div></div></div>`;
+  if (b.step === -2) return `<div class="wrap page"><h1 class="sr">רישום עסק באלפון</h1><div style="display:grid;gap:16px;max-width:560px">${loginBox('כניסה', 'כדי שתוכלו לעדכן את פרטי העסק בהמשך.')}<div><button type="button" class="btn ghost" data-act="biz-back">חזרה</button></div></div></div>`;
   const titles = ['פרטי העסק', 'יצירת קשר', 'סיכום ושליחה'];
   const prog = `<div class="progress"><span class="lbl">שלב ${b.step + 1} מתוך 3 · ${titles[b.step]}</span><div class="bar" role="progressbar" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${b.step + 1}" aria-label="התקדמות"><i style="width:${(b.step + 1) * 33.4}%"></i></div></div>`;
   let body = '';
@@ -597,7 +599,7 @@ function vBusiness() {
   if (b.step === 2) body = `<div class="summary"><div><span>מסלול</span><span>${b.plan === 'promoted' ? 'עסק מקודם' : 'עסק בסיסי'}</span></div><div><span>כלול</span><span>${b.plan === 'promoted' ? 'כרטיס מודגש, לוגו, מיקומים ממומנים' : 'כרטיס בחיפוש ובמדור העסקים'}</span></div><div><span>מחיר</span><span>${price}</span></div></div>
     <div class="f"><label class="check"><input type="checkbox" id="b-agree" ${b.agree ? 'checked' : ''} aria-describedby="b-agree-e"><span><b>קראתי והבנתי את <a href="#privacy" target="_blank">מדיניות הפרטיות</a> ואת תנאי הפרסום</b></span></label>${err(e.agree, 'b-agree-e')}</div>
     <div class="actions"><button type="button" class="btn" data-bgo="1">חזרה</button><button type="button" class="btn primary" data-act="to-pay" ${b.busy ? 'disabled' : ''}>${b.busy ? 'שולח…' : 'שליחה לאישור'}</button></div>`;
-  return `<div class="wrap page"><div class="flow"><section class="card" aria-label="רישום עסק">${prog}<h2>${titles[b.step]}</h2>${body}</section><aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך ייראה העסק באלפון</span><div id="bpv"></div></aside></div></div>`;
+  return `<div class="wrap page"><h1 class="sr">רישום עסק באלפון</h1><div class="flow"><section class="card" aria-label="רישום עסק">${prog}<h2>${titles[b.step]}</h2>${body}</section><aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך ייראה העסק באלפון</span><div id="bpv"></div></aside></div></div>`;
 }
 function renderBpv() {
   const el = document.getElementById('bpv'); if (!el) return; const b = S.biz2;
@@ -872,10 +874,11 @@ function render(focus) {
   const ae = document.activeElement, keepId = !focus && ae && ae.id && document.getElementById('app').contains(ae) ? ae.id : '';
   let sel = null; try { if (keepId && ae.selectionStart != null) sel = [ae.selectionStart, ae.selectionEnd]; } catch (_) { }
   document.querySelectorAll('[data-v]').forEach(a => { a.dataset.v === NAVKEY[S.view] ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
-  document.getElementById('app').innerHTML = VIEWS[S.view]();
+  document.getElementById('app').innerHTML = VIEWS[S.view]() + '<footer class="a11y-foot"><a href="#accessibility">הצהרת נגישות</a><span aria-hidden="true">·</span><a href="#privacy">מדיניות הפרטיות</a></footer>';
   if (S.view === 'families') renderFamList();
   if (S.view === 'register') renderPv();
   if (S.view === 'business') renderBpv();
+  { const h1 = document.querySelector('#app h1'); document.title = (h1 && S.view !== 'home' ? h1.textContent.trim() + ' · ' : '') + 'אלפון רכסים'; }
   document.querySelectorAll('.demo [data-viewer]').forEach(b => b.setAttribute('aria-pressed', b.dataset.viewer === demoKind()));
   document.body.classList.toggle('is-admin', S.view === 'admin-panel');
   renderFixedAds();
