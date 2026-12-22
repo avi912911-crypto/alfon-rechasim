@@ -1,5 +1,5 @@
 /* אלפון רכסים: ליטוש עמוד הבית.
-   אריחים עם אייקונים בשני גוונים, "שימושי לדעת", עסקים מקומיים, אזור הצטרפות,
+   אותיות וגישה לרשימת המשפחות, הצטרפות, שירותים לתושבים, עסקים מקומיים,
    הצעות תוך כדי הקלדה, ו"מניין עכשיו". בלי שינוי במסד הנתונים: ההגדרות נשמרות בטבלת ההגדרות הקיימת. */
 (function () {
   const M = () => window.M2 || { gm: [], sh: [], nums: [], loaded: false };
@@ -24,9 +24,10 @@
   const TILE_ICON = { users: 'users', store: 'store', wrench: 'wrench', shul: 'shul', hand: 'hand', phone: 'phone' };
 
   /* ---------- הגדרות עמוד הבית ---------- */
-  const SECS = [['useful', 'שימושי לדעת'], ['local', 'עסקים מקומיים'], ['recent', 'חיפשת לאחרונה'], ['join', 'מצטרפים לאלפון']];
+  const SECS = [['join', 'הצטרפות משפחות'], ['services', 'עוד שירותים לתושבי רכסים'], ['local', 'עסקים ופרסומים מקומיים']];
   const homeCfg = sf => {
     const h = Object.assign({ order: SECS.map(s => s[0]), show: {}, counts: false }, (sf || S.settings).home || {});
+    if (!h.order.includes('services')) h.order = SECS.map(s => s[0]); // סדר שנשמר לפני העיצוב החדש
     h.order = h.order.filter(k => SECS.some(s => s[0] === k));
     SECS.forEach(([k]) => { if (!h.order.includes(k)) h.order.push(k); });
     return h;
@@ -47,65 +48,59 @@
     }
     return 0;
   }
-  function tiles(h) {
-    return `<section class="section home-tiles" aria-label="קיצורי דרך"><div class="tiles">${HOME_TILES.map(t => {
-      const st = `style="--tbg:${t.c[0]};--tic:${t.c[1]}"`, inner = `<span class="tico">${dt(TILE_ICON[t.i] || 'search')}</span><span class="tl">${t.l}</span>`;
-      if (tileSoon(t)) return `<button type="button" class="tile2" ${st} data-soon="${esc(t.l)}">${inner}<span class="soon-tag">בקרוב</span></button>`;
-      const n = h.counts ? tileCount(t) : 0;
-      return `<a class="tile2" ${st} href="${t.href}">${inner}${n ? `<small>${n}</small>` : ''}</a>`;
-    }).join('')}</div></section>`;
+  /* ---------- אלפון: אותיות, רשימה מלאה, מועדפים וחיפושים אחרונים ---------- */
+  function book() {
+    const have = new Set(S.letters), rec = recentList(), nf = [...favs()].length;
+    return `<section class="book" aria-labelledby="h-book"><div class="book-head"><h2 id="h-book">לפי שם המשפחה</h2><a class="btn sm" href="#families" data-carry="1">${ic('users')}לכל רשימת המשפחות</a></div>
+      <div class="abc" role="group" aria-label="משפחות לפי אות">${'אבגדהוזחטיכלמנסעפצקרשת'.split('').map(l => `<button type="button" data-hletter="${l}" aria-label="משפחות באות ${l}" ${have.has(l) ? '' : 'disabled'}>${l}</button>`).join('')}</div>
+      <div class="book-links">${paid() ? `<a class="pill" href="#families" data-carry="1">${ic('road')}חיפוש לפי רחוב</a>` : ''}${nf ? `<a class="pill" href="#me">${ic('star')}המועדפים שלי (${nf})</a>` : ''}${rec.map(q => `<button type="button" class="pill" data-recent="${esc(q)}">${ic('clock')}${esc(q)}</button>`).join('')}${rec.length ? '<button type="button" class="btn ghost sm" data-act="clear-recent">ניקוי החיפושים</button>' : ''}</div>
+      ${rec.length ? '<p class="small muted" style="margin:0">החיפושים האחרונים נשמרים רק במכשיר הזה.</p>' : ''}</section>`;
   }
 
-  /* ---------- שימושי לדעת ---------- */
-  function useful() {
-    const items = [
-      modOn('shuls') && ['a', '#minyan', 'clock', 'מניין עכשיו', 'התפילות הקרובות', '#E6ECFA', '#3A57A0'],
-      modOn('gmachim') && ['b', 'gm-item', 'search', 'גמ"ח לפי פריט', 'מה צריך להשאיל?', '#EDE6FB', '#5B3FA8'],
-      modOn('pros') && ['b', 'pro-em', 'bolt', 'שירות דחוף', 'בעלי מקצוע זמינים לחירום', '#FBE3E3', '#B23A33'],
-      modOn('numbers') && ['a', '#numbers', 'phone', 'מספרים חשובים', 'חיוג מהיר למוקדים', '#FFF1CC', '#9A6B00']
-    ].filter(Boolean);
-    if (!items.length) return '';
-    return `<section class="section" aria-labelledby="h-useful"><h2 id="h-useful" class="h-sec">שימושי לדעת</h2><div class="useful">${items.map(([tag, to, i, t, s, bg, fg]) => {
-      const inner = `<span class="uico" style="--tbg:${bg};--tic:${fg}">${dt(i)}</span><span><b>${t}</b><span>${s}</span></span>${ic('chev-l', 'class="i go"')}`;
-      return tag === 'a' ? `<a class="ucard" href="${to}">${inner}</a>` : `<button type="button" class="ucard" data-hact="${to}">${inner}</button>`;
-    }).join('')}</div></section>`;
+  /* ---------- עוד שירותים ---------- */
+  function services(h) {
+    const pills = [
+      modOn('shuls') && `<a class="pill" href="#minyan">${ic('clock')}מניין עכשיו</a>`,
+      modOn('gmachim') && `<button type="button" class="pill" data-hact="gm-item">${ic('search')}גמ"ח לפי פריט</button>`,
+      modOn('pros') && `<button type="button" class="pill" data-hact="pro-em">${ic('alert')}שירות דחוף</button>`
+    ].filter(Boolean).join('');
+    const add = [
+      ['#business', 'רישום עסק'], modOn('gmachim') && ['#add-gmach', 'הוספת גמ"ח'], modOn('shuls') && ['#add-shul', 'הוספת בית כנסת'],
+      S.settings.printReq && S.settings.printReq.enabled && ['#print-request', 'הזמנת אלפון מודפס']
+    ].filter(Boolean).map(([a, l]) => `<a href="${a}">${l}</a>`).join('');
+    return `<section class="section" aria-labelledby="h-serv"><h2 id="h-serv" class="h-sec">עוד שירותים לתושבי רכסים</h2><p class="muted sec-sub">כל מה שצריך, קרוב לבית.</p>
+      <div class="serv">${HOME_TILES.filter(t => t.href !== '#families').map(t => {
+        const inner = `<span class="sico">${dt(TILE_ICON[t.i] || 'search')}</span><span class="tl">${t.l}</span>`;
+        if (tileSoon(t)) return `<button type="button" class="scard" data-soon="${esc(t.l)}">${inner}<span class="soon-tag">בקרוב</span></button>`;
+        const n = h.counts ? tileCount(t) : 0;
+        return `<a class="scard" href="${t.href}">${inner}${n ? `<small>${n}</small>` : ''}</a>`;
+      }).join('')}</div>
+      ${pills ? `<div class="serv-pills">${pills}</div>` : ''}<p class="serv-add"><span>רוצים להוסיף?</span>${add}</p></section>`;
   }
 
   /* ---------- עסקים מקומיים ---------- */
   function localBiz() {
     const list = S.biz.slice().sort((a, b) => (b.sponsored - a.sponsored) || (new Date(b.created_at) - new Date(a.created_at))).slice(0, 6);
     if (!list.length) return '';
-    return `<section class="section" aria-labelledby="h-local"><div class="section-head"><h2 id="h-local" class="h-sec">עסקים מקומיים</h2><a class="btn ghost sm" href="#businesses">לכל העסקים</a></div>
+    return `<section class="section" aria-labelledby="h-local"><div class="section-head"><h2 id="h-local" class="h-sec">עסקים ופרסומים מקומיים</h2><a class="btn ghost sm" href="#businesses">לכל העסקים</a></div>
       <div class="lbiz">${list.map(b => {
         const img = b.logo_url ? `<img src="${esc(b.logo_url)}" alt="" loading="lazy">` : `<span ${tint(b.cat)} class="lb-ph"><span>${esc((b.name || '?')[0])}</span></span>`;
         return `<article class="lcard"><a class="lb-img" href="#businesses" tabindex="-1" aria-hidden="true">${img}</a><div class="lb-txt"><b>${esc(b.name)}</b><span>${esc(b.trade || b.role || catName(b.cat))}</span>${b.sponsored ? '<span class="spb">ממומן</span>' : ''}</div>${b.phone ? `<a class="call" href="tel:${dig(b.phone)}" aria-label="חיוג אל ${esc(b.name)}">${ic('phone')}</a>` : ''}</article>`;
       }).join('')}</div></section>`;
   }
 
-  /* ---------- חיפושים אחרונים (רק במכשיר הזה) ---------- */
-  function recent() {
-    const rec = recentList(); if (!rec.length) return '';
-    return `<section class="section" aria-labelledby="h-recent"><div class="section-head"><h2 id="h-recent" class="h-sec">חיפשת לאחרונה</h2><button type="button" class="btn ghost sm" data-act="clear-recent">ניקוי</button></div><div class="recent">${rec.map(q => `<button type="button" class="pill" data-recent="${esc(q)}">${ic('clock')}${esc(q)}</button>`).join('')}</div><p class="small muted" style="margin:8px 0 0">נשמר רק בטלפון או במחשב הזה.</p></section>`;
-  }
-
-  /* ---------- מצטרפים לאלפון ---------- */
+  /* ---------- הצטרפות משפחות ---------- */
   function join() {
-    const items = [
-      ['#register', 'family', 'המשפחה שלכם', 'בוחרים בדיוק מה מוצג'],
-      ['#business', 'store', 'רישום עסק', 'שהשכנים ימצאו אתכם'],
-      modOn('gmachim') && ['#add-gmach', 'hand', 'גמ"ח', 'מוסיפים ומעדכנים פרטים'],
-      modOn('shuls') && ['#add-shul', 'shul', 'בית כנסת', 'גבאים מעדכנים זמני תפילות'],
-      S.settings.printReq && S.settings.printReq.enabled && ['#print-request', 'print', 'אלפון מודפס', 'הזמנת עותק הביתה']
-    ].filter(Boolean);
-    return `<section class="section" aria-labelledby="h-join"><div class="joinbox"><div class="jhead"><h2 id="h-join">מצטרפים לאלפון</h2><p>הוספה פעם אחת, בלי סיסמה. כל רישום עובר אישור מנהל.</p></div>
-      <div class="jgrid">${items.map(([h, i, t, s]) => `<a class="jcard" href="${h}"><span class="jico">${dt(i)}</span><span><b>${t}</b><span>${s}</span></span></a>`).join('')}</div>
-      <a class="jme" href="#me">${ic('user')}<span><b>כבר באלפון?</b> לאזור שלי: עדכון, מועדפים ומחיקה</span>${ic('chev-l')}</a></div></section>`;
+    const mine = S.my && S.my.family;
+    return `<section class="section joinbox" aria-labelledby="h-join"><span class="jbig" aria-hidden="true">${dt('users')}</span>
+      <div class="jtxt"><h2 id="h-join">המשפחה שלכם כבר באלפון?</h2><p>הצטרפו לאלפון רכסים, אפשרו לשכנים למצוא אתכם ובחרו בעצמכם אילו פרטים יוצגו.</p></div>
+      <div class="jcta"><a class="btn primary" href="${mine ? '#me' : '#register'}">${ic(mine ? 'user' : 'plus')}${mine ? 'לפרטים שלי' : 'מצטרפים לאלפון'}</a>${mine ? '' : '<a class="jme" href="#me">כבר רשומים? לעדכון הפרטים</a>'}</div>
+      <div class="jpriv">${ic('shield')}<p><b>אתם שולטים בפרטים</b>לכל טלפון ולכתובת בוחרים מי רואה: כולם, רק רשומים או אף אחד. אפשר לשנות או למחוק בכל עת.</p></div></section>`;
   }
 
   window.homeIdle = () => {
-    const h = homeCfg();
-    const parts = { useful, local: localBiz, recent, join };
-    return tiles(h) + h.order.filter(k => shown(h, k)).map(k => parts[k]()).join('');
+    const h = homeCfg(), parts = { join, services: () => services(h), local: localBiz };
+    return book() + h.order.filter(k => shown(h, k)).map(k => parts[k]()).join('');
   };
 
   /* ---------- מניין עכשיו ---------- */
@@ -144,8 +139,8 @@
   let sugIdx = -1, sugItems = [];
   function buildSug() {
     const q = (S.q || '').trim(), nq = norm(q); if (q.length < 2 || !nq) return [];
-    const k = S.homeKind, m = M(), has = h => norm(h).includes(nq), out = [];
-    if (k === 'all' || k === 'family') (S.home.rows || []).slice(0, 4).forEach(f => out.push(['משפחה', `משפחת ${f.last}${f.first ? ', ' + f.first : ''}`, f.last, 'users']));
+    const k = S.homeKind === 'services' ? 'all' : 'family', m = M(), has = h => norm(h).includes(nq), out = [];
+    if (k === 'family') (S.home.rows || []).slice(0, 4).forEach(f => out.push(['משפחה', `משפחת ${f.last}${f.first ? ', ' + f.first : ''}`, f.last, 'users']));
     if (k === 'all' || k === 'business') S.biz.filter(b => !isPro(b) && has(b.name)).slice(0, 3).forEach(b => out.push(['עסק', b.name, b.name, 'store']));
     if ((k === 'all' || k === 'pro') && modOn('pros')) S.biz.filter(b => isPro(b) && (has(b.name) || has(b.trade))).slice(0, 3).forEach(b => out.push(['בעל מקצוע', b.name + (b.trade ? ' · ' + b.trade : ''), b.name, 'wrench']));
     if ((k === 'all' || k === 'gmach') && modOn('gmachim')) m.gm.filter(g => has(g.name) || has(g.descr)).slice(0, 3).forEach(g => out.push(['גמ"ח', g.name, g.name, 'hand']));
@@ -154,7 +149,6 @@
   }
   function paintSug() {
     const box = document.getElementById('hsug'), inp = document.getElementById('hq'); if (!box || !inp) return;
-    const kinds = document.querySelector('.seg.kinds'); if (kinds) kinds.hidden = !(inp.value || '').trim();
     sugItems = document.activeElement === inp ? buildSug() : []; sugIdx = Math.min(sugIdx, sugItems.length - 1);
     box.hidden = !sugItems.length; inp.setAttribute('aria-expanded', String(!!sugItems.length));
     box.innerHTML = sugItems.map(([type, label], i) => `<li role="option" id="hs-${i}" aria-selected="${i === sugIdx}" data-sug="${i}"><span class="st">${type}</span><span>${hl(label, S.q.trim())}</span></li>`).join('');
@@ -176,14 +170,15 @@
     if (e.target.id !== 'hq' || !sugItems.length) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); sugIdx = (sugIdx + 1) % sugItems.length; paintSug(); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); sugIdx = (sugIdx - 1 + sugItems.length) % sugItems.length; paintSug(); }
-    else if (e.key === 'Enter' && sugIdx >= 0) { e.preventDefault(); pick(sugIdx); }
+    else if (e.key === 'Enter' && sugIdx >= 0) { e.preventDefault(); e.stopImmediatePropagation(); pick(sugIdx); }
     else if (e.key === 'Escape') { sugItems = []; paintSug(); }
   });
   document.addEventListener('mousedown', e => { const li = e.target.closest('[data-sug]'); if (li) { e.preventDefault(); pick(+li.dataset.sug); } });
 
   /* ---------- פעולות ---------- */
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-hact],[data-hmove]'); if (!b) return;
+    const b = e.target.closest('[data-hact],[data-hmove],[data-hletter]'); if (!b) return;
+    if (b.dataset.hletter) { S.q = ''; S.street = ''; S.letter = b.dataset.hletter; go('families'); return; }
     if (b.dataset.hact === 'pro-em') { const m = window.M2; if (m) { m.proEm = true; m.proTrade = 'all'; } go('pros'); }
     if (b.dataset.hact === 'gm-item') { go('gmachim'); setTimeout(() => { const i = document.getElementById('gq'); if (i) i.focus(); }, 60); }
     if (b.dataset.hmove) {
@@ -196,9 +191,9 @@
   /* ---------- כרטיס בהגדרות הניהול ---------- */
   function homeCard(sf) {
     const h = homeCfg(sf); if (A().setForm) A().setForm.home = h;
-    return `<section class="card"><h2>עמוד הבית</h2><p class="muted" style="margin:0">בוחרים אילו אזורים מוצגים מתחת לאריחים, ובאיזה סדר.</p>
+    return `<section class="card"><h2>עמוד הבית</h2><p class="muted" style="margin:0">בוחרים אילו אזורים מוצגים מתחת לחיפוש ולאותיות, ובאיזה סדר.</p>
       <ol class="hsec-list">${h.order.map((k, i) => `<li><label class="check" style="margin:0"><input type="checkbox" data-sfchk="home.show.${k}" ${shown(h, k) ? 'checked' : ''}><span><b>${SECS.find(s => s[0] === k)[1]}</b></span></label><span class="hmv"><button type="button" class="mini" data-hmove="${k}" data-dir="-1" ${i ? '' : 'disabled'} aria-label="הזזה למעלה: ${SECS.find(s => s[0] === k)[1]}">${ic('chev-u')}</button><button type="button" class="mini" data-hmove="${k}" data-dir="1" ${i < h.order.length - 1 ? '' : 'disabled'} aria-label="הזזה למטה: ${SECS.find(s => s[0] === k)[1]}">${ic('chev-d')}</button></span></li>`).join('')}</ol>
-      <label class="check"><input type="checkbox" data-sfchk="home.counts" ${h.counts ? 'checked' : ''}><span><b>להציג מספר פריטים על האריחים</b><br><span class="small muted">כדאי להשאיר כבוי בהשקה, כל עוד יש מעט פריטים.</span></span></label>
+      <label class="check"><input type="checkbox" data-sfchk="home.counts" ${h.counts ? 'checked' : ''}><span><b>להציג מספר פריטים על כרטיסי השירותים</b><br><span class="small muted">כדאי להשאיר כבוי בהשקה, כל עוד יש מעט פריטים.</span></span></label>
       <div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>`;
   }
   if (window.ADM_X) { const old = window.ADM_X.settingsCard; window.ADM_X.settingsCard = sf => homeCard(sf) + old(sf); }
