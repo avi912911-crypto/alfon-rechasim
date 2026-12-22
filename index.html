@@ -743,9 +743,9 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 .hero .hero-title{color:var(--primary);font-size:50px;font-weight:800;text-shadow:none;letter-spacing:-.5px}
 .hero .hero-title::after{content:"";display:block;width:150px;height:5px;border-radius:99px;background:var(--cta);margin:12px auto 0}
 .hero .hero-sub{color:var(--ink);font-size:20px;text-shadow:none;margin-top:12px}
-.hero-mid{position:relative;padding-block:26px 96px}
+.hero-mid{position:relative;padding-block:84px 84px}
 .hero-mid .slides{overflow:hidden;inset:2px 0}
-.hero .shade{background:linear-gradient(180deg,var(--bg) 0%,rgba(229,241,250,.25) 34%,rgba(229,241,250,.1) 62%,var(--bg) 100%)}
+.hero .shade{background:linear-gradient(180deg,var(--bg) 0%,rgba(229,241,250,0) 22%,rgba(229,241,250,0) 78%,var(--bg) 100%),linear-gradient(90deg,rgba(229,241,250,0) 0%,rgba(229,241,250,0) 16%,rgba(229,241,250,.55) 34%,rgba(229,241,250,.55) 66%,rgba(229,241,250,0) 84%,rgba(229,241,250,0) 100%)}
 .hero .hero-search{position:relative;z-index:5;min-height:0;display:block;max-width:892px;margin:0 auto;padding-block:0}
 .hero .hero-search .search{max-width:none;margin:0}
 .hero-search .search input,.hero .search input{height:72px;font-size:19px;border:2px solid var(--primary);padding:0 26px 0 168px;box-shadow:0 10px 30px rgba(16,59,112,.22)}
@@ -755,10 +755,10 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 .hero-search .seg.kinds{margin-top:14px;box-shadow:var(--shadow)}
 .hero-search .seg.kinds button{color:var(--ink);min-height:44px}
 .hero-search .seg.kinds button[aria-pressed="true"]{color:#fff}
-.hero-pause{position:absolute;z-index:4;left:16px;bottom:58px;width:40px!important;height:40px!important}
+.hero-pause{position:absolute;z-index:4;left:16px;bottom:22px;width:40px!important;height:40px!important}
 
 /* סרגל האותיות */
-.book{position:relative;z-index:4;margin-top:-52px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow-hi);padding:20px 24px;display:grid;gap:14px}
+.book{position:relative;z-index:4;margin-top:8px;background:var(--surface);border-radius:22px;box-shadow:var(--shadow-hi);padding:20px 24px;display:grid;gap:14px}
 .book-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .book-head .btn{border-color:var(--primary);color:var(--primary)}
 .abc{display:grid;grid-template-columns:repeat(22,minmax(0,1fr));gap:6px}
@@ -805,14 +805,14 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
   .hero .hero-title{font-size:32px}
   .hero .hero-title::after{width:96px;height:4px;margin-top:8px}
   .hero .hero-sub{font-size:16px;margin-top:8px}
-  .hero-mid{padding-block:14px 74px}
+  .hero-mid{padding-block:14px 150px}
   .hero-search .search input,.hero .search input{height:60px;font-size:16px;padding:0 18px 0 66px}
   .hero-search .search .go{left:6px;height:48px;width:48px;min-width:0;padding:0}
   .hero-search .search .go span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .hero-search .seg.kinds{margin-top:10px}
   .hero-search .seg.kinds button{font-size:15px;padding:0 14px}
-  .hero-pause{bottom:48px;left:12px}
-  .book{margin-top:-40px;padding:16px 14px;gap:12px;border-radius:18px}
+  .hero-pause{bottom:14px;left:12px}
+  .hero .shade{background:linear-gradient(180deg,var(--bg) 0%,rgba(229,241,250,.35) 18%,rgba(229,241,250,0) 52%,rgba(229,241,250,0) 86%,var(--bg) 100%)}padding:16px 14px;gap:12px;border-radius:18px}
   .book-head h2{font-size:18px}
   .abc{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
   .abc button{min-height:46px}
