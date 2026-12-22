@@ -211,9 +211,9 @@
       async searchFamilies(o) {
         const k = kindNow(), paid = k === 'paid', nq = normKey(o.q);
         let m = D.families.filter(f => f.status === 'approved')
-          .filter(f => !nq || [f.last_name, f.first_name, f.last_name + f.first_name, f.first_name + f.last_name].concat(paid ? [f.street] : []).some(h => normKey(h).includes(nq)))
+          .filter(f => !nq || [f.last_name, f.first_name, f.last_name + f.first_name, f.first_name + f.last_name].concat(paid && (f.vis || {}).addr !== 'h' ? [f.street] : []).some(h => normKey(h).includes(nq)))
           .filter(f => !o.letter || f.last_name.startsWith(o.letter))
-          .filter(f => !paid || !o.street || f.street === o.street)
+          .filter(f => !paid || !o.street || (f.street === o.street && (f.vis || {}).addr !== 'h'))
           .sort((a, b) => a.last_name.localeCompare(b.last_name, 'he') || a.first_name.localeCompare(b.first_name, 'he'));
         const total = m.length, off = o.offset || 0, lim = Math.min(o.limit || 50, 50);
         const rows = m.slice(off, off + lim).map(f => k === 'guest' ? { id: f.id, last: f.last_name, first: f.first_name, locked: false } : shortView(f, k));

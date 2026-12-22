@@ -8,16 +8,16 @@ const catName = k => (CATS.find(c => c[0] === k) || CATS[7])[1];
 // סוגי בעלי מקצוע (לפי קובץ ההנחיות)
 const TRADES = ['חשמלאי', 'אינסטלטור', 'טכנאי מזגנים', 'נגר', 'מנעולן', 'צבע ושיפוצים', 'תיקון מכשירי חשמל', 'טכנאי מחשבים', 'מתקין מצלמות', 'טכנאי תקשורת', 'הובלות', 'תיקונים כלליים'];
 // צבע פסטל ייחודי לכל תחום: [רקע, צבע האייקון]
-const CAT_COLORS = { pro: ['#E1EEFB', '#245E9C'], food: ['#FFF1CC', '#9A6B00'], books: ['#FCE6D6', '#A4511C'], pc: ['#EDE6FB', '#5B3FA8'], move: ['#FBE3E3', '#B23A33'], edu: ['#DDF3E9', '#0F6B4A'], car: ['#E1EEFB', '#245E9C'], other: ['#F1EFE9', '#5E5A50'], all: ['#DDF3E9', '#07543D'] };
+const CAT_COLORS = { pro: ['#E3F0FA', '#1768A5'], food: ['#E3F0FA', '#103B70'], books: ['#E3F0FA', '#103B70'], pc: ['#E3F0FA', '#1768A5'], move: ['#E3F0FA', '#103B70'], edu: ['#D8EAF7', '#14598F'], car: ['#E3F0FA', '#1768A5'], other: ['#E3F0FA', '#1768A5'], all: ['#D8EAF7', '#103B70'] };
 const tint = k => { const c = CAT_COLORS[k] || CAT_COLORS.all; return `style="--tbg:${c[0]};--tic:${c[1]}"`; };
 // שישה קיצורי דרך בדף הבית. mod = חלק שהמנהל יכול להסתיר, ואז מוצג "בקרוב"
 const HOME_TILES = [
-  { l: 'אלפון משפחות', i: 'users', href: '#families', c: ['#DDF3E9', '#07543D'] },
-  { l: 'עסקים ברכסים', i: 'store', href: '#businesses', c: ['#FCE6D6', '#A4511C'] },
-  { l: 'בעלי מקצוע', i: 'wrench', href: '#pros', mod: 'pros', c: ['#E1EEFB', '#245E9C'] },
-  { l: 'בתי כנסת', i: 'shul', href: '#shuls', mod: 'shuls', c: ['#E6ECFA', '#3A57A0'] },
-  { l: 'גמ"חים ושירותים', i: 'hand', href: '#gmachim', mod: 'gmachim', c: ['#EDE6FB', '#5B3FA8'] },
-  { l: 'מספרים חשובים', i: 'phone', href: '#numbers', mod: 'numbers', c: ['#FBE3E3', '#B23A33'] }];
+  { l: 'אלפון משפחות', i: 'users', href: '#families', c: ['#D8EAF7', '#103B70'] },
+  { l: 'עסקים ברכסים', i: 'store', href: '#businesses', c: ['#E3F0FA', '#103B70'] },
+  { l: 'בעלי מקצוע', i: 'wrench', href: '#pros', mod: 'pros', c: ['#E3F0FA', '#1768A5'] },
+  { l: 'בתי כנסת', i: 'shul', href: '#shuls', mod: 'shuls', c: ['#E3F0FA', '#103B70'] },
+  { l: 'גמ"חים ושירותים', i: 'hand', href: '#gmachim', mod: 'gmachim', c: ['#E3F0FA', '#1768A5'] },
+  { l: 'מספרים חשובים', i: 'phone', href: '#numbers', mod: 'numbers', c: ['#E3F0FA', '#103B70'] }];
 const modOn = m => !m || ((S.settings.modules || {})[m] !== false);
 const tileSoon = t => !modOn(t.mod);
 // מועדפים: נשמרים במכשיר, ולמי שמחובר גם בחשבון (extras.js)
@@ -35,7 +35,7 @@ const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: 
 const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', trade: '', area: '', emergency: false, logo: null, errors: {}, agree: false, done: false, busy: false });
 
 const S = {
-  view: 'home', me: { kind: 'guest', real: false, email: '' }, q: '', homeKind: 'all', street: '', letter: '', cat: 'all', bq: '', sheet: false,
+  view: 'home', me: { kind: 'guest', real: false, email: '' }, q: '', homeKind: 'family', street: '', letter: '', cat: 'all', bq: '', sheet: false,
   heroIdx: 0, adIdx: 0, pvAs: 'human',
   fam: { rows: [], total: 0, loading: true, err: '', seq: 0 }, home: { rows: [], total: 0, loading: false, seq: 0 },
   letters: [], famTotal: 0, biz: [], ads: [], hero: [], settings: DEF_SETTINGS,
@@ -149,26 +149,24 @@ function renderFixedAds() {
 
 /* ---------- ראש העמוד ---------- */
 // בלי תמונות מהניהול: איור של רכסי הרים ירוקים ושמש. כשמעלים צילומים אמיתיים, הם מחליפים אותו
-const houses = (xs, y) => xs.map(x => `<g transform="translate(${x} ${y})"><rect x="0" y="10" width="26" height="18" fill="#FFFFFF"/><path d="M-3 11 L13 0 L29 11z" fill="#C9583E"/><rect x="10" y="17" width="6" height="11" fill="#9BB8AB"/></g>`).join('');
-const HERO_ART_SVG = `<svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFEDE0"/><stop offset="1" stop-color="#FBF3DC"/></linearGradient></defs><rect width="1200" height="400" fill="url(#sky)"/><circle cx="860" cy="120" r="54" fill="#EBC35C"/><path fill="#9CD3B7" d="M0 230 L160 150 L330 210 L520 120 L700 200 L900 140 L1200 210 V400 H0z"/><path fill="#3FA77A" d="M0 280 L200 210 L420 265 L640 195 L860 260 L1040 215 L1200 250 V400 H0z"/>${houses([250, 300, 350, 700, 750, 960], 238)}<path fill="#16865F" d="M0 330 C200 290 380 300 600 320 C820 340 1000 300 1200 315 V400 H0z"/><path fill="#07543D" d="M0 370 C260 345 520 360 760 372 C960 382 1100 360 1200 366 V400 H0z"/></svg>`;
+const houses = (xs, y) => xs.map(x => `<g transform="translate(${x} ${y})"><rect x="0" y="10" width="26" height="18" fill="#FFFFFF"/><path d="M-3 11 L13 0 L29 11z" fill="#E07A1F"/><rect x="10" y="17" width="6" height="11" fill="#9DB7CC"/></g>`).join('');
+const HERO_ART_SVG = `<svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#D8EAF7"/><stop offset="1" stop-color="#FFF1E0"/></linearGradient></defs><rect width="1200" height="400" fill="url(#sky)"/><circle cx="860" cy="120" r="54" fill="#F58A18"/><path fill="#A9CFEA" d="M0 230 L160 150 L330 210 L520 120 L700 200 L900 140 L1200 210 V400 H0z"/><path fill="#5B9FCE" d="M0 280 L200 210 L420 265 L640 195 L860 260 L1040 215 L1200 250 V400 H0z"/>${houses([250, 300, 350, 700, 750, 960], 238)}<path fill="#1768A5" d="M0 330 C200 290 380 300 600 320 C820 340 1000 300 1200 315 V400 H0z"/><path fill="#103B70" d="M0 370 C260 345 520 360 760 372 C960 382 1100 360 1200 366 V400 H0z"/></svg>`;
 const heroCount = () => S.hero.length || 1;
+const homePh = () => { const pre = innerWidth < 768 ? '' : 'חיפוש לפי '; return S.homeKind === 'services' ? 'עסק, גמ"ח או בית כנסת...' : pre + (paid() ? 'שם משפחה, שם פרטי או רחוב...' : 'שם משפחה או שם פרטי...'); };
 function heroHtml() {
   const n = heroCount(), cur = S.heroIdx % n;
   const slides = S.hero.length
     ? S.hero.map((h, i) => `<div class="slide ${i === cur ? 'on' : ''}" style="background-image:url('${esc(h.url)}')"></div>`).join('')
     : `<div class="slide on">${HERO_ART_SVG}</div>`;
-  const ctrl = n > 1 ? `<button type="button" class="hbtn side prev" data-act="hero-prev" aria-label="התמונה הקודמת">${ic('chev-r')}</button><button type="button" class="hbtn side next" data-act="hero-next" aria-label="התמונה הבאה">${ic('chev-l')}</button>
-    <div class="hero-ctrl"><div class="dots" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('')}</div><button type="button" class="hbtn small" data-act="hero-pause" aria-pressed="${!!S.heroPaused}" aria-label="${S.heroPaused ? 'המשך החלפת התמונות' : 'עצירת החלפת התמונות'}">${ic(S.heroPaused ? 'play' : 'pause')}</button></div>` : '';
-  return `<section class="hero${S.hero.length ? ' photo' : ''}" aria-label="ברוכים הבאים"><div class="slides" aria-hidden="true">${slides}</div><div class="shade"></div>${ctrl}<div class="wrap">
-    <h1 class="hero-title">ברוכים הבאים לרכסים</h1>
-  </div></section>
-  <div class="wrap hero-search"><div class="search"><label class="sr" for="hq">חיפוש באלפון</label><input id="hq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hsug" placeholder="${paid() ? 'משפחה, רחוב, עסק, גמ&quot;ח או בית כנסת…' : 'משפחה, עסק, גמ&quot;ח או בית כנסת…'}" value="${esc(S.q)}" autocomplete="off"><span class="go" aria-hidden="true">${ic('search')}</span><ul id="hsug" class="sug" role="listbox" aria-label="הצעות" hidden></ul></div>
-    <div class="seg kinds" role="group" aria-label="מה לחפש"${(S.q || '').trim() ? '' : ' hidden'}>${HOME_KINDS.filter(k => !k[2] || modOn(k[2])).map(([k, l]) => `<button type="button" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div></div>`;
+  const ctrl = n > 1 ? `<button type="button" class="hbtn small hero-pause" data-act="hero-pause" aria-pressed="${!!S.heroPaused}" aria-label="${S.heroPaused ? 'המשך החלפת התמונות' : 'עצירת החלפת התמונות'}">${ic(S.heroPaused ? 'play' : 'pause')}</button>` : '';
+  return `<section class="hero" aria-labelledby="hero-t"><div class="wrap hero-txt"><h1 class="hero-title" id="hero-t">את מי מחפשים היום?</h1><p class="hero-sub">אלפון התושבים של רכסים – מוצאים בקלות, נשארים בקשר.</p></div>
+  <div class="hero-mid"><div class="slides" aria-hidden="true">${slides}</div><div class="shade"></div>
+    <div class="wrap hero-search"><div class="search" role="search"><label class="sr" for="hq">${S.homeKind === 'services' ? 'חיפוש עסקים ושירותים' : 'חיפוש משפחות ותושבים'}</label><input id="hq" type="search" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="hsug" placeholder="${esc(homePh())}" value="${esc(S.q)}" autocomplete="off"><button type="button" class="go" data-act="home-go">${ic('search')}<span>חיפוש</span></button><ul id="hsug" class="sug" role="listbox" aria-label="הצעות" hidden></ul></div>
+    <div class="seg kinds" role="group" aria-label="מה לחפש">${HOME_KINDS.map(([k, l]) => `<button type="button" id="hk-${k}" data-homekind="${k}" aria-pressed="${S.homeKind === k}">${l}</button>`).join('')}</div></div>${ctrl}</div></section>`;
 }
 function heroGo(d) {
   const n = heroCount(); if (n < 2) return; S.heroIdx = (S.heroIdx + d + n) % n;
   document.querySelectorAll('.hero .slide').forEach((el, i) => el.classList.toggle('on', i === S.heroIdx));
-  document.querySelectorAll('.hero .dots i').forEach((el, i) => el.classList.toggle('on', i === S.heroIdx));
 }
 
 /* ---------- עמוד הבית ---------- */
@@ -181,11 +179,11 @@ function saveRecent(q) {
 }
 function matchBiz(b, nq) { if (!nq) return true; return [b.name, b.role, b.descr, b.address, b.trade, b.area, catName(b.cat)].some(h => norm(h).includes(nq)); }
 function vHome() {
-  return `${heroHtml()}<div class="wrap">${AD_A()}<div id="home-results">${homeResults()}</div></div>`;
+  return `${heroHtml()}<div class="wrap"><div id="home-results">${homeResults()}</div>${AD_A()}</div>`;
 }
-// סוגי החיפוש בדף הבית. השלישי: חלק שהמנהל יכול להסתיר
-const HOME_KINDS = [['all', 'הכל'], ['family', 'משפחות'], ['business', 'עסקים'], ['pro', 'בעלי מקצוע', 'pros'], ['gmach', 'גמ"חים', 'gmachim'], ['shul', 'בתי כנסת', 'shuls']];
-const famKind = () => S.homeKind === 'all' || S.homeKind === 'family';
+// ברירת המחדל היא משפחות. עסקים ושירותים הם אפשרות משנית
+const HOME_KINDS = [['family', 'משפחות ותושבים'], ['services', 'עסקים ושירותים']];
+const famKind = () => S.homeKind !== 'services';
 function homeResults() {
   const nq = norm(S.q);
   if (!nq && window.homeIdle) return window.homeIdle();
@@ -207,7 +205,7 @@ function homeResults() {
     <a class="act-row" href="#me"><span class="ico">${ic('user')}</span><span><b>האזור שלי</b><span>עדכון או מחיקה של הפרטים</span></span></a></div></section>`;
   }
   const H = S.home;
-  const K = S.homeKind;
+  const K = famKind() ? 'family' : 'all';
   const fams = famKind() ? H.rows : [];
   const famTotal = famKind() ? H.total : 0;
   const hits = S.biz.filter(b => matchBiz(b, nq));
@@ -217,10 +215,10 @@ function homeResults() {
   const more = window.moreResults ? window.moreResults(nq, K) : { count: 0, html: '' };
   const total = famTotal + biz.length + pros.length + more.count;
   const grp = (title, href, n, html) => `<div class="rgroup"><div class="section-head"><h3>${title} <span class="count">${n}</span></h3>${href ? `<a class="btn ghost sm" href="${href}">לכולם</a>` : ''}</div>${html}</div>`;
-  if (H.loading && !fams.length && !biz.length && !pros.length && !more.count) return `<section class="section"><div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
+  if (H.loading && !fams.length && !biz.length && !pros.length && !more.count) return `<section class="section"><div class="list" role="status" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
   return `<section class="section" aria-label="תוצאות"><div class="section-head"><h2>תוצאות</h2><span class="count" aria-live="polite">${total} תוצאות</span></div>${
     total ? `${fams.length ? grp('משפחות', famTotal > fams.length ? '#families' : '', famTotal, `${human() ? '' : gateBar()}<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>`) : ''}${biz.length ? grp('עסקים', biz.length > 4 ? '#businesses' : '', biz.length, `<div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${pros.length ? grp('בעלי מקצוע', pros.length > 4 ? '#pros' : '', pros.length, `<div class="bgrid">${pros.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${more.html}`
-      : `<div class="empty">${ic('search')}<b>לא מצאנו את "${esc(S.q)}"</b><span class="muted">אפשר לנסות כתיב אחר, רק שם משפחה, או לחפש בכל הקטגוריות.</span><button type="button" class="btn" data-act="clear-home">ניקוי החיפוש</button></div>`}</section>`;
+      : `<div class="empty">${ic('search')}<b>לא מצאנו את "${esc(S.q)}"</b><span class="muted">${famKind() ? 'אפשר לנסות כתיב אחר או רק שם משפחה.' : 'אפשר לנסות מילה אחרת.'}</span><button type="button" class="btn" data-homekind="${famKind() ? 'services' : 'family'}">${famKind() ? 'חיפוש בעסקים ובשירותים' : 'חיפוש במשפחות'}</button><button type="button" class="btn" data-act="clear-home">ניקוי החיפוש</button></div>`}</section>`;
 }
 async function loadHome() {
   const H = S.home, my = ++H.seq;
@@ -233,8 +231,8 @@ async function loadHome() {
 function paintHome() { const el = document.getElementById('home-results'); if (el) el.innerHTML = homeResults(); }
 
 /* ---------- כותרות עמודים עם איור ---------- */
-const ART_HOMES = `<svg class="art" viewBox="0 0 150 84" aria-hidden="true"><path d="M0 84 C30 66 60 62 150 70 V84z" fill="#9CD3B7"/><g transform="translate(40 28)"><rect x="0" y="20" width="40" height="30" fill="#fff" stroke="#C9583E" stroke-width="1.5"/><path d="M-5 22 L20 2 L45 22z" fill="#C9583E"/><rect x="15" y="32" width="10" height="18" fill="#9BB8AB"/><rect x="4" y="27" width="8" height="7" fill="#CFEDE0"/></g><g transform="translate(88 40)"><rect x="0" y="14" width="30" height="24" fill="#fff" stroke="#C9583E" stroke-width="1.5"/><path d="M-4 16 L15 1 L34 16z" fill="#C9583E"/><rect x="11" y="24" width="8" height="14" fill="#9BB8AB"/></g><g fill="#16865F"><circle cx="22" cy="52" r="12"/><circle cx="132" cy="50" r="11"/><circle cx="140" cy="60" r="9"/></g><g fill="#07543D"><rect x="21" y="60" width="2.5" height="14"/><rect x="131" y="58" width="2.5" height="14"/></g></svg>`;
-const ART_SHOPS = `<svg class="art" viewBox="0 0 150 84" aria-hidden="true"><path d="M0 84 C40 70 90 66 150 72 V84z" fill="#9CD3B7"/><g transform="translate(30 22)"><rect x="0" y="16" width="90" height="40" fill="#fff" stroke="#07543D" stroke-width="1.5"/><path d="M-4 16 h98 l-6 -14 h-86z" fill="#EBC35C"/><path d="M0 16 h15 v6 a7.5 6 0 0 1 -15 0z M30 16 h15 v6 a7.5 6 0 0 1 -15 0z M60 16 h15 v6 a7.5 6 0 0 1 -15 0z" fill="#16865F"/><rect x="10" y="30" width="22" height="26" fill="#CFEDE0"/><rect x="50" y="30" width="30" height="16" fill="#CFEDE0"/></g></svg>`;
+const ART_HOMES = `<svg class="art" viewBox="0 0 150 84" aria-hidden="true"><path d="M0 84 C30 66 60 62 150 70 V84z" fill="#A9CFEA"/><g transform="translate(40 28)"><rect x="0" y="20" width="40" height="30" fill="#fff" stroke="#E07A1F" stroke-width="1.5"/><path d="M-5 22 L20 2 L45 22z" fill="#E07A1F"/><rect x="15" y="32" width="10" height="18" fill="#9DB7CC"/><rect x="4" y="27" width="8" height="7" fill="#D8EAF7"/></g><g transform="translate(88 40)"><rect x="0" y="14" width="30" height="24" fill="#fff" stroke="#E07A1F" stroke-width="1.5"/><path d="M-4 16 L15 1 L34 16z" fill="#E07A1F"/><rect x="11" y="24" width="8" height="14" fill="#9DB7CC"/></g><g fill="#1768A5"><circle cx="22" cy="52" r="12"/><circle cx="132" cy="50" r="11"/><circle cx="140" cy="60" r="9"/></g><g fill="#103B70"><rect x="21" y="60" width="2.5" height="14"/><rect x="131" y="58" width="2.5" height="14"/></g></svg>`;
+const ART_SHOPS = `<svg class="art" viewBox="0 0 150 84" aria-hidden="true"><path d="M0 84 C40 70 90 66 150 72 V84z" fill="#A9CFEA"/><g transform="translate(30 22)"><rect x="0" y="16" width="90" height="40" fill="#fff" stroke="#103B70" stroke-width="1.5"/><path d="M-4 16 h98 l-6 -14 h-86z" fill="#F58A18"/><path d="M0 16 h15 v6 a7.5 6 0 0 1 -15 0z M30 16 h15 v6 a7.5 6 0 0 1 -15 0z M60 16 h15 v6 a7.5 6 0 0 1 -15 0z" fill="#1768A5"/><rect x="10" y="30" width="22" height="26" fill="#D8EAF7"/><rect x="50" y="30" width="30" height="16" fill="#D8EAF7"/></g></svg>`;
 const pageBanner = (title, sub, art) => `<div class="page-banner"><div class="wrap"><div><h1>${title}</h1><p>${sub}</p></div>${art}</div></div>`;
 
 /* ---------- משפחות ---------- */
@@ -267,7 +265,7 @@ function renderFamList() {
   if (S.letter) chips.push(`<button type="button" class="pill x" data-clear="letter">אות ${esc(S.letter)} ${ic('x')}<span class="sr">הסרה</span></button>`);
   act.innerHTML = `<span class="count" aria-live="polite">${F.loading && !F.rows.length ? 'טוען…' : F.total + ' משפחות'}</span>${chips.join('')}${chips.length ? `<button type="button" class="btn ghost sm" data-act="clear-all">ניקוי סינון</button>` : ''}`;
   if (F.err && !F.rows.length) { el.innerHTML = `<div class="empty">${ic('alert')}<b>${esc(F.err)}</b><button type="button" class="btn" data-act="retry-fams">ניסיון נוסף</button></div>`; return; }
-  if (F.loading && !F.rows.length) { el.innerHTML = `<div class="list" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(5)}</div>`; return; }
+  if (F.loading && !F.rows.length) { el.innerHTML = `<div class="list" role="status" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(5)}</div>`; return; }
   if (!F.rows.length) {
     el.innerHTML = chips.length ? `<div class="empty">${ic('search')}<b>לא נמצאו משפחות</b><span class="muted">אפשר לנסות כתיב אחר או להסיר את הסינון.</span><button type="button" class="btn" data-act="clear-all">ניקוי סינון</button></div>`
       : `<div class="empty">${ic('users')}<b>האלפון מתחיל להתמלא</b><span class="muted">עוד אין משפחות שאושרו. אפשר להיות הראשונים.</span><a class="btn primary" href="#register">הרשמת המשפחה</a></div>`;
@@ -309,15 +307,15 @@ function openDrawer() {
   const cur = NAVKEY[S.view];
   const item = (href, icon, label, c, extra = '') => `<a href="${href}" ${extra}><span class="ico" style="background:${c[0]};color:${c[1]}">${ic(icon)}</span>${label}${/data-soon/.test(extra) ? '<span class="soon-tag">בקרוב</span>' : ''}</a>`;
   document.getElementById('sheet-root').innerHTML = `<div class="drawer-back" data-act="close-sheet"></div><div class="drawer" role="dialog" aria-modal="true" aria-label="תפריט"><nav aria-label="תפריט ראשי" style="display:contents">
-    <div class="dh"><span class="logo"><img src="logo.svg" alt="" width="46" height="35"><span><b>אלפון רכסים</b></span></span><button type="button" class="mini" data-act="close-sheet" aria-label="סגירת התפריט">${ic('x')}</button></div>
-    ${item('#home', 'home', 'בית', ['#DDF3E9', '#07543D'], cur === 'home' ? 'aria-current="page"' : '')}
+    <div class="dh"><span class="logo"><img src="logo.png" alt="" width="51" height="42"><span><b>אלפון <i>רכסים</i></b></span></span><button type="button" class="mini" data-act="close-sheet" aria-label="סגירת התפריט">${ic('x')}</button></div>
+    ${item('#home', 'home', 'בית', ['#D8EAF7', '#103B70'], cur === 'home' ? 'aria-current="page"' : '')}
     ${HOME_TILES.map(t => item(tileSoon(t) ? '#home' : t.href, t.i, t.l, t.c, tileSoon(t) ? `data-soon="${esc(t.l)}"` : (t.href === '#' + S.view ? 'aria-current="page"' : ''))).join('')}
     <hr>
-    ${item('#me', 'user', 'האזור שלי', ['#F1EFE9', '#5E5A50'], cur === 'me' ? 'aria-current="page"' : '')}
-    ${item('#register', 'plus', 'הרשמת המשפחה', ['#F1EFE9', '#5E5A50'])}
-    ${item('#business', 'store', 'רישום עסק', ['#F1EFE9', '#5E5A50'])}
-    ${item('#privacy', 'shield', 'מדיניות הפרטיות', ['#F1EFE9', '#5E5A50'])}
-    ${item('#accessibility', 'user', 'הצהרת נגישות', ['#F1EFE9', '#5E5A50'])}
+    ${item('#me', 'user', 'האזור שלי', ['#E3F0FA', '#1768A5'], cur === 'me' ? 'aria-current="page"' : '')}
+    ${item('#register', 'plus', 'מצטרפים לאלפון', ['#E3F0FA', '#1768A5'])}
+    ${item('#business', 'store', 'רישום עסק', ['#E3F0FA', '#1768A5'])}
+    ${item('#privacy', 'shield', 'מדיניות הפרטיות', ['#E3F0FA', '#1768A5'])}
+    ${item('#accessibility', 'user', 'הצהרת נגישות', ['#E3F0FA', '#1768A5'])}
   </nav></div>`;
   const b = document.querySelector('.drawer [data-act="close-sheet"]'); if (b) b.focus();
 }
@@ -982,7 +980,7 @@ document.addEventListener('copy', e => { if (S.view !== 'admin-panel' && getSele
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,[data-act="close-sheet"]'); if (!t) return; const d = t.dataset, a = A();
   if (d.viewer && api.setDemoViewer) { api.setDemoViewer(d.viewer); await refreshMe(); S.my.loaded = false; await loadMy(); render(); reloadVisible(); return; }
-  if (d.homekind) { S.homeKind = d.homekind; render(); loadHome(); return; }
+  if (d.homekind) { S.homeKind = d.homekind; render(); loadHome(); { const b = document.getElementById('hk-' + d.homekind); if (b) b.focus({ preventScroll: true }); } return; }
   if (d.gocat) { closeDrawer(); S.cat = d.gocat; go('businesses'); return; }
   if (d.soon) { e.preventDefault(); closeDrawer(); toast(`${d.soon}: בקרוב באלפון`); return; }
   if (d.fav) { const on = toggleFav(d.fav); t.setAttribute('aria-pressed', on); toast(on ? 'נשמר במועדפים' : 'הוסר מהמועדפים'); return; }
@@ -1008,6 +1006,7 @@ document.addEventListener('click', async e => {
   if (d.adtoggle) { const x = a.data.ads.find(y => y.id === d.adtoggle); adminDo(() => api.adminUpdate('ads', x.id, { active: !x.active }), 'נשמר').then(loadPublicMedia); return; }
   switch (d.act) {
     case 'clear-home': S.q = ''; S.home.rows = []; render(); document.getElementById('hq').focus(); return;
+    case 'home-go': { clearTimeout(tHome); const i = document.getElementById('hq'); if (!norm(S.q)) { i.focus(); return; } await loadHome(); const r = document.getElementById('home-results'); if (r) r.scrollIntoView({ block: 'start' }); return; }
     case 'menu': openDrawer(); return;
     case 'close-drawer': closeDrawer(); return;
     case 'hero-prev': heroGo(-1); return;
