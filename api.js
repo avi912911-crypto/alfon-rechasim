@@ -173,6 +173,8 @@
       saveSettings: data => ok(sb.from('settings').update({ data }).eq('id', 1)),
       addSubscription: (email, until, note) => rpc('admin_add_subscription', { p_email: email, p_until: until, p_note: note || '' }),
       addAdmin: email => rpc('admin_add_admin', { p_email: email }),
+      // שלב 6: מייל הכניסה של כל משפחה, למנהלים בלבד
+      familyEmails: () => rpc('admin_family_emails'),
       // שלב 4: בקשות מנדרים פלוס. הרשמה שכבר נקלטה לא נוספת שוב
       async famReqAdd(rows) { let n = 0; for (let i = 0; i < rows.length; i += 200) n += (await ok(sb.from('family_requests').upsert(rows.slice(i, i + 200), { onConflict: 'source,ext_id', ignoreDuplicates: true }).select('id'))).length; return n; },
       famReqApprove: (id, fam, groups) => rpc('family_request_approve', { p_id: id, p_family: fam, p_groups: groups }),
@@ -293,6 +295,7 @@
         else { const f = D.families.find(x => x.id === fam), K = { name: ['last_name', 'first_name'], addr: ['street', 'house_num'], home: ['home'], m1: ['m1', 'm1_name'], m2: ['m2', 'm2_name'], fax: ['fax'], email: ['email'], print: ['in_print', 'print_phones'] }; groups.forEach(g => { K[g].forEach(k => { f[k] = d[k]; }); if (d.vis[g]) f.vis[g] = d.vis[g]; }); }
         Object.assign(r, { status: 'approved', data: {} }); log('family_requests:update', ''); return wait(true);
       },
+      async familyEmails() { return wait(Object.fromEntries(D.families.filter(f => f.owner_id).map(f => [f.id, f.owner_id === 'me' ? 'demo@example.com' : f.owner_id + '@example.com'])), 80); },
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };

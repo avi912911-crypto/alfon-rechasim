@@ -620,6 +620,7 @@ function policyHtml(short) {
   const mail = S.settings.contactEmail ? `<bdi>${esc(S.settings.contactEmail)}</bdi>` : 'כתובת המייל של מנהלי האלפון';
   return `<b>מה נשמר ולמה</b><ul>
     <li>נשמרים: שם משפחה ושם פרטי, רחוב ומספר בית, טלפון בית, פלאפונים ושמות בעליהם, פקס ומייל אם מסרתם, מה בחרתם להציג, ותאריך ההסכמה.</li>
+    <li>המייל שאיתו נכנסתם לאתר נשמר, וגלוי למנהלי האלפון בלבד. הם משתמשים בו כדי לפנות אליכם בנוגע לרישום. עדכונים קהילתיים נשלחים רק אם ביקשתם, ואפשר לבטל בכל רגע מהאזור האישי.</li>
     <li>המטרה היחידה היא אלפון קהילתי לתושבי רכסים. הפרטים לא נמכרים ולא נמסרים לאף גורם.</li>
     <li>מה שסימנתם "כולם" גלוי לכל מבקר שעבר אימות "אני לא רובוט". מה שסימנתם "רק תושבים רשומים" גלוי רק למי שנרשם ואושר.</li>
     <li>אלפון מודפס: אם בחרתם בכך, הפרטים יופיעו בעותק המודפס. עותק שכבר נשלח לא משתנה.</li>
@@ -646,8 +647,8 @@ async function adminReload() {
   try {
     const d = await api.adminLoad();
     // שלב 2: גמ"חים, בתי כנסת ומספרים חשובים. אם אחת הרשימות לא נטענת, השאר ממשיכות לעבוד
-    const [g, s, n, r, q] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests')]);
-    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : []; d.famreqs = q.status === 'fulfilled' ? q.value : null;
+    const [g, s, n, r, q, m] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests'), api.familyEmails()]);
+    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : []; d.famreqs = q.status === 'fulfilled' ? q.value : null; d.emails = m.status === 'fulfilled' ? (m.value || {}) : null;
     A().data = d;
     if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings)));
   }
@@ -693,15 +694,36 @@ const delBtn = (key, label = 'מחיקה') => A().confirm === key ? `<button typ
 function admRequests(d, pendF, pendB) {
   const extra = window.ADM_X ? window.ADM_X.requests(d) : '', top = window.ADM_X && window.ADM_X.requestsTop ? window.ADM_X.requestsTop(d) : '';
   if (!pendF.length && !pendB.length && !extra) return top && d.famreqs.some(r => r.status === 'pending') ? top : top + `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות, עסקים, גמ"חים ובתי כנסת חדשים יופיעו כאן לאישור.</span></div>`;
-  return top + `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
+  return top + `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div>${mailLine(d, f)}<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
   ${pendB.map(b => `<div class="req"><div class="hd"><b>${esc(b.name)}</b><span class="status wait">${ic('clock')}עסק · ${b.plan === 'promoted' ? 'מקודם' : 'בסיסי'}</span></div><div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)}${b.address ? ' · ' + esc(b.address) : ''} · ${esc(fmtTime(b.created_at))}</div><div class="small">${esc(b.descr)}</div><div class="small muted">לפני אישור, ודאו שהתשלום ביופיי התקבל.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button><button type="button" class="btn sm" data-bstatus="rejected" data-id="${b.id}">דחייה</button></div></div>`).join('')}</div>`;
+}
+// שלב 6: מייל הכניסה והסכמה לעדכונים. גלוי למנהלים בלבד
+const famMail = (d, f) => (d.emails && d.emails[f.id]) || '';
+function mailLine(d, f) {
+  const m = famMail(d, f);
+  const mail = m ? `מייל כניסה: <a href="mailto:${esc(m)}"><bdi dir="ltr">${esc(m)}</bdi></a>` : d.emails ? 'מייל כניסה: אין' : 'מייל כניסה: לא נטען';
+  return `<div class="small muted" style="overflow-wrap:anywhere">${mail} · ${f.wants_updates ? '<b>מסכימים לקבל עדכונים</b>' : 'לא ביקשו עדכונים'}</div>`;
+}
+// רק משפחות מאושרות שסימנו שהן רוצות עדכונים. בלי כפילויות
+function updateMails(d) {
+  const seen = new Set();
+  d.families.forEach(f => { if (f.status !== 'approved' || !f.wants_updates) return; const m = (famMail(d, f) || f.email || '').trim().toLowerCase(); if (m) seen.add(m); });
+  return [...seen];
+}
+async function copyMails() {
+  const d = A().data; if (!d.emails) { toast('המיילים לא נטענו. רעננו את הדף ונסו שוב'); return; }
+  const list = updateMails(d); if (!list.length) { toast('אין עדיין משפחות שביקשו עדכונים'); return; }
+  try { await navigator.clipboard.writeText(list.join(', ')); } catch (e) { toast('לא הצלחנו להעתיק'); return; }
+  toast(list.length === 1 ? 'מייל אחד הועתק. הדביקו בשדה "עותק מוסתר"' : `${list.length} מיילים הועתקו. הדביקו בשדה "עותק מוסתר"`);
+  api.logAction('העתקת מיילים לעדכונים', String(list.length)).catch(() => { });
 }
 function admFamilies(d) {
   const nq = norm(A().famQ);
-  const list = d.families.filter(f => !nq || norm(f.last_name + f.first_name + f.street + f.m1 + f.home).includes(nq));
-  return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>כל המשפחות (${d.families.length})</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-act="fam-new">${ic('plus')}הוספת משפחה</button><button type="button" class="btn sm" data-act="exp-fams">ייצוא לאקסל</button></div></div>
-  <div class="search"><label class="sr" for="adm-fq">חיפוש משפחה</label>${ic('search')}<input id="adm-fq" type="search" placeholder="שם, רחוב או טלפון" value="${esc(A().famQ)}" autocomplete="off"></div>
-  <div class="tbl">${list.slice(0, 300).map(f => `<div class="trow"><div><b>${esc(f.last_name)}, ${esc(f.first_name)}</b><div class="small muted">${famLine(f) || '—'}${f.owner_id ? '' : ' · נוסף על ידי מנהל'}</div></div>${stChip(f.status)}<div class="tacts"><button type="button" class="btn sm" data-fedit="${f.id}">עריכה</button>${delBtn('families:' + f.id)}</div></div>`).join('') || `<p class="muted">לא נמצאו משפחות.</p>`}${list.length > 300 ? `<p class="small muted">מוצגות 300 הראשונות. אפשר לחפש כדי לצמצם.</p>` : ''}</div></section>`;
+  const list = d.families.filter(f => !nq || norm(f.last_name + f.first_name + f.street + f.m1 + f.home + famMail(d, f)).includes(nq));
+  return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>כל המשפחות (${d.families.length})</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-act="fam-new">${ic('plus')}הוספת משפחה</button><button type="button" class="btn sm" data-act="copy-mails">העתקת מיילים לעדכונים (${updateMails(d).length})</button><button type="button" class="btn sm" data-act="exp-fams">ייצוא לאקסל</button></div></div>
+  <p class="small muted" style="margin:0">ההעתקה כוללת רק משפחות מאושרות שביקשו לקבל עדכונים. הדביקו בשדה "עותק מוסתר", כדי שמשפחות לא יראו כתובות של אחרות.</p>
+  <div class="search"><label class="sr" for="adm-fq">חיפוש משפחה</label>${ic('search')}<input id="adm-fq" type="search" placeholder="שם, רחוב, טלפון או מייל" value="${esc(A().famQ)}" autocomplete="off"></div>
+  <div class="tbl">${list.slice(0, 300).map(f => `<div class="trow"><div><b>${esc(f.last_name)}, ${esc(f.first_name)}</b><div class="small muted">${famLine(f) || '—'}${f.owner_id ? '' : ' · נוסף על ידי מנהל'}</div>${mailLine(d, f)}</div>${stChip(f.status)}<div class="tacts"><button type="button" class="btn sm" data-fedit="${f.id}">עריכה</button>${delBtn('families:' + f.id)}</div></div>`).join('') || `<p class="muted">לא נמצאו משפחות.</p>`}${list.length > 300 ? `<p class="small muted">מוצגות 300 הראשונות. אפשר לחפש כדי לצמצם.</p>` : ''}</div></section>`;
 }
 function famSheet() {
   const s = A().sheet; if (!s) return;
@@ -716,7 +738,8 @@ function famSheet() {
     <div class="two">${inp('home', 'טלפון בית', 'inputmode="tel" maxlength="20"')}${inp('fax', 'פקס', 'inputmode="tel" maxlength="20"')}</div>
     <div class="two">${inp('m1', 'פלאפון 1', 'inputmode="tel" maxlength="20"')}${inp('m1_name', 'שם בעל פלאפון 1', 'maxlength="30"')}</div>
     <div class="two">${inp('m2', 'פלאפון 2', 'inputmode="tel" maxlength="20"')}${inp('m2_name', 'שם בעל פלאפון 2', 'maxlength="30"')}</div>
-    ${inp('email', 'מייל', 'type="email" dir="ltr" maxlength="100"')}
+    ${inp('email', 'מייל להצגה באלפון', 'type="email" dir="ltr" maxlength="100"')}
+    ${f.id ? mailLine(A().data, f) : ''}
     <div class="visgrid"><b>מי רואה</b>${FIELDS.map(([k, l]) => `<label>${l} ${visSel(k)}</label>`).join('')}</div>
     <div class="two"><div class="f"><label for="af-status">סטטוס</label><select id="af-status" data-afbind="status">${[['approved', 'מאושר ומופיע'], ['pending', 'ממתין'], ['rejected', 'נדחה']].map(([v, l]) => `<option value="${v}" ${f.status === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="f"><span class="lbl" style="font-weight:600">אלפון מודפס</span><label class="check"><input type="checkbox" data-afchk="in_print" ${f.in_print ? 'checked' : ''}><span>כלולים בהדפסה</span></label><label class="check"><input type="checkbox" data-afchk="print_phones" ${f.print_phones ? 'checked' : ''}><span>כולל טלפונים</span></label></div></div>
@@ -843,8 +866,8 @@ function downloadCSV(name, head, rows) {
 const VIS_HE = { p: 'כולם', m: 'רשומים', h: 'לא מוצג' };
 function exportFams() {
   const d = A().data;
-  downloadCSV('משפחות', ['שם משפחה', 'שם פרטי', 'רחוב', 'מספר', 'טלפון בית', 'פלאפון 1', 'שם 1', 'פלאפון 2', 'שם 2', 'פקס', 'מייל', 'סטטוס', 'בהדפסה', 'כתובת מוצגת ל', 'טלפונים מוצגים ל', 'נרשמו', 'הסכמה'],
-    d.families.map(f => [f.last_name, f.first_name, f.street, f.house_num, f.home, f.m1, f.m1_name, f.m2, f.m2_name, f.fax, f.email, LOG_S[f.status] || f.status, f.in_print ? 'כן' : 'לא', VIS_HE[(f.vis || {}).addr], VIS_HE[(f.vis || {}).m1], fmtDate(f.created_at), fmtDate(f.consent_at)]));
+  downloadCSV('משפחות', ['שם משפחה', 'שם פרטי', 'רחוב', 'מספר', 'טלפון בית', 'פלאפון 1', 'שם 1', 'פלאפון 2', 'שם 2', 'פקס', 'מייל להצגה', 'מייל כניסה', 'מסכימים לעדכונים', 'סטטוס', 'בהדפסה', 'כתובת מוצגת ל', 'טלפונים מוצגים ל', 'נרשמו', 'הסכמה'],
+    d.families.map(f => [f.last_name, f.first_name, f.street, f.house_num, f.home, f.m1, f.m1_name, f.m2, f.m2_name, f.fax, f.email, famMail(d, f), f.wants_updates ? 'כן' : 'לא', LOG_S[f.status] || f.status, f.in_print ? 'כן' : 'לא', VIS_HE[(f.vis || {}).addr], VIS_HE[(f.vis || {}).m1], fmtDate(f.created_at), fmtDate(f.consent_at)]));
 }
 function exportBiz() {
   downloadCSV('עסקים', ['שם', 'תחום', 'סוג מקצוע', 'אזור שירות', 'חירום', 'תיאור', 'כתובת', 'טלפון', 'אתר', 'מסלול', 'מקודם', 'סטטוס', 'שולם עד', 'נרשם'],
@@ -1063,6 +1086,7 @@ document.addEventListener('click', async e => {
     case 'fam-new': openFamSheet(null); return;
     case 'fam-save': saveFamSheet(); return;
     case 'exp-fams': exportFams(); return;
+    case 'copy-mails': copyMails(); return;
     case 'exp-biz': exportBiz(); return;
     case 'exp-orders': exportOrders(); return;
     case 'save-settings': { const data = JSON.parse(JSON.stringify(a.setForm)); adminDo(() => api.saveSettings(data), 'ההגדרות נשמרו').then(() => { S.settings = data; startTimers(); }); return; }
