@@ -648,8 +648,8 @@ async function adminReload() {
   try {
     const d = await api.adminLoad();
     // שלב 2: גמ"חים, בתי כנסת ומספרים חשובים. אם אחת הרשימות לא נטענת, השאר ממשיכות לעבוד
-    const [g, s, n, r] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports')]);
-    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : [];
+    const [g, s, n, r, q] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests')]);
+    d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : []; d.famreqs = q.status === 'fulfilled' ? q.value : null;
     A().data = d;
     if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings)));
   }
@@ -693,9 +693,9 @@ const stChip = s => ({ pending: `<span class="status wait">${ic('clock')}ממת�
 const famLine = f => [`${f.street} ${f.house_num}`.trim(), f.m1 || f.home].filter(Boolean).map(esc).join(' · ');
 const delBtn = (key, label = 'מחיקה') => A().confirm === key ? `<button type="button" class="btn danger sm" data-del="${esc(key)}">לחצו שוב למחיקה</button>` : `<button type="button" class="btn sm" data-askdel="${esc(key)}">${label}</button>`;
 function admRequests(d, pendF, pendB) {
-  const extra = window.ADM_X ? window.ADM_X.requests(d) : '';
-  if (!pendF.length && !pendB.length && !extra) return `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות, עסקים, גמ"חים ובתי כנסת חדשים יופיעו כאן לאישור.</span></div>`;
-  return `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
+  const extra = window.ADM_X ? window.ADM_X.requests(d) : '', top = window.ADM_X && window.ADM_X.requestsTop ? window.ADM_X.requestsTop(d) : '';
+  if (!pendF.length && !pendB.length && !extra) return top && d.famreqs.some(r => r.status === 'pending') ? top : top + `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות, עסקים, גמ"חים ובתי כנסת חדשים יופיעו כאן לאישור.</span></div>`;
+  return top + `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
   ${pendB.map(b => `<div class="req"><div class="hd"><b>${esc(b.name)}</b><span class="status wait">${ic('clock')}עסק · ${b.plan === 'promoted' ? 'מקודם' : 'בסיסי'}</span></div><div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)}${b.address ? ' · ' + esc(b.address) : ''} · ${esc(fmtTime(b.created_at))}</div><div class="small">${esc(b.descr)}</div><div class="small muted">לפני אישור, ודאו שהתשלום ביופיי התקבל.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button><button type="button" class="btn sm" data-bstatus="rejected" data-id="${b.id}">דחייה</button></div></div>`).join('')}</div>`;
 }
 function admFamilies(d) {
@@ -823,7 +823,7 @@ const LOG_O = { insert: 'הוספה', update: 'עדכון', delete: 'מחיקה'
 const LOG_S = { approved: 'מאושר', pending: 'ממתין', rejected: 'נדחה', paused: 'מושהה', new: 'חדשה', paid: 'שולמה', sent: 'נשלחה', cancelled: 'בוטלה' };
 function logText(l) {
   const [t, o] = String(l.action).split(':');
-  if (LOG_T[t]) return `${LOG_O[o] || o}: ${LOG_T[t]}${l.target && o !== 'delete' ? ' · ' + l.target : ''}${l.details && l.details.status ? ' · ' + (LOG_S[l.details.status] || l.details.status) : ''}`;
+  if (LOG_T[t]) return `${LOG_O[o] || o}: ${LOG_T[t]}${l.target && o !== 'delete' && t !== 'family_requests' ? ' · ' + l.target : ''}${l.details && l.details.status ? ' · ' + (LOG_S[l.details.status] || l.details.status) : ''}`;
   return l.action + (l.target ? ' · ' + l.target : '');
 }
 function admLog(d) {

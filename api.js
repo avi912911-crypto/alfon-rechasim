@@ -28,6 +28,9 @@
     if (/rate_limited/.test(m)) return 'יותר מדי חיפושים בזמן קצר. נסו שוב בעוד כמה דקות.';
     if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה הזמנות היום. אפשר לנסות שוב מחר.';
     if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
+    if (/request_handled/.test(m)) return 'הבקשה הזו כבר טופלה. רעננו את הנתונים.';
+    if (/request_incomplete/.test(m)) return 'חסרים פרטים בבקשה. פותחים אותה ומשלימים.';
+    if (/family_missing/.test(m)) return 'המשפחה הזו כבר לא באלפון. רעננו את הנתונים.';
     if (/not_admin/.test(m)) return 'הפעולה הזו מיועדת למנהלים שעברו אימות דו-שלבי.';
     if (/duplicate key|unique/i.test(m)) return 'כבר קיימת רשומה כזו.';
     if (/captcha/i.test(m)) return 'בדיקת "אני לא רובוט" נכשלה. נסו שוב.';
@@ -170,6 +173,9 @@
       saveSettings: data => ok(sb.from('settings').update({ data }).eq('id', 1)),
       addSubscription: (email, until, note) => rpc('admin_add_subscription', { p_email: email, p_until: until, p_note: note || '' }),
       addAdmin: email => rpc('admin_add_admin', { p_email: email }),
+      // שלב 4: בקשות מנדרים פלוס. הרשמה שכבר נקלטה לא נוספת שוב
+      async famReqAdd(rows) { let n = 0; for (let i = 0; i < rows.length; i += 200) n += (await ok(sb.from('family_requests').upsert(rows.slice(i, i + 200), { onConflict: 'source,ext_id', ignoreDuplicates: true }).select('id'))).length; return n; },
+      famReqApprove: (id, fam, groups) => rpc('family_request_approve', { p_id: id, p_family: fam, p_groups: groups }),
       logAction: (a, t) => rpc('log_action', { p_action: a, p_target: t || '' }),
       async removeMedia(path) { if (path) await sb.storage.from('media').remove([path]); }
     };
@@ -280,10 +286,17 @@
         log('subscriptions:insert', email); return wait(true);
       },
       async addAdmin(email) { D.admins.push({ user_id: uid(), email: email.toLowerCase() }); log('admins:insert', email); return wait(true); },
+      async famReqAdd(rows) { const add = rows.filter(r => !D.famreqs.some(x => x.ext_id === r.ext_id)); add.forEach(r => D.famreqs.unshift(Object.assign({ id: uid(), status: 'pending', created_at: now() }, JSON.parse(JSON.stringify(r))))); return wait(add.length, 300); },
+      async famReqApprove(id, fam, groups) {
+        const r = D.famreqs.find(x => x.id === id); if (!r || r.status !== 'pending') throw new Error('request_handled'); const d = r.data;
+        if (!fam) D.families.push(Object.assign({ id: uid(), owner_id: null, status: 'approved', created_at: now() }, d, { vis: Object.assign({ addr: 'h', home: 'h', m1: 'h', m2: 'h', fax: 'h', email: 'h' }, d.vis) }));
+        else { const f = D.families.find(x => x.id === fam), K = { name: ['last_name', 'first_name'], addr: ['street', 'house_num'], home: ['home'], m1: ['m1', 'm1_name'], m2: ['m2', 'm2_name'], fax: ['fax'], email: ['email'], print: ['in_print', 'print_phones'] }; groups.forEach(g => { K[g].forEach(k => { f[k] = d[k]; }); if (d.vis[g]) f.vis[g] = d.vis[g]; }); }
+        Object.assign(r, { status: 'approved', data: {} }); log('family_requests:update', ''); return wait(true);
+      },
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };
-    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports' };
+    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs' };
     return api;
   }
 
@@ -356,7 +369,7 @@
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
       // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
-      gmachim: [], synagogues: [], numbers: [], reports: [], favs: [],
+      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,
