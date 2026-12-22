@@ -812,7 +812,8 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
   .hero-search .seg.kinds{margin-top:10px}
   .hero-search .seg.kinds button{font-size:15px;padding:0 14px}
   .hero-pause{bottom:14px;left:12px}
-  .hero .shade{background:linear-gradient(180deg,var(--bg) 0%,rgba(229,241,250,.35) 18%,rgba(229,241,250,0) 52%,rgba(229,241,250,0) 86%,var(--bg) 100%)}padding:16px 14px;gap:12px;border-radius:18px}
+  .hero .shade{background:linear-gradient(180deg,var(--bg) 0%,rgba(229,241,250,.35) 18%,rgba(229,241,250,0) 52%,rgba(229,241,250,0) 86%,var(--bg) 100%)}
+  .book{margin-top:4px;padding:16px 14px;gap:12px;border-radius:18px}
   .book-head h2{font-size:18px}
   .abc{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
   .abc button{min-height:46px}
@@ -825,6 +826,11 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
   .scard .sico svg{width:32px;height:32px}
   .bottomnav a.fam-link:not([aria-current]){background:var(--selected);color:var(--primary);font-weight:700}
 }
+/* logo2 */
+.logo img,.top .logo img{width:auto;height:72px;max-width:100%;object-fit:contain}
+.dh .logo img{height:42px;width:auto}
+@media (max-width:1023px){.top .logo img{height:46px}}
+@media (max-width:360px){.top .logo img{height:40px}}
 </style>
 </head>
 <body>
@@ -882,7 +888,7 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 <div class="offline" id="offline" role="status" hidden>אין חיבור לאינטרנט. התוצאות שמוצגות הן מהטעינה האחרונה.</div>
 <header class="top">
   <div class="wrap">
-    <a class="logo" href="#home" aria-label="אלפון רכסים, לעמוד הבית"><img src="logo.png" alt="" width="88" height="72"><span><b>אלפון <i>רכסים</i></b><small>מדריך העסקים, השירותים והתושבים של רכסים</small></span></a>
+    <a class="logo" href="#home" aria-label="אלפון רכסים, מחברים בין התושבים. לעמוד הבית"><img src="logo.png" alt="" width="240" height="73"></a>
     <nav class="mainnav" aria-label="ניווט ראשי">
       <a href="#home" data-v="home">בית</a><a class="fam-link" href="#families" data-v="families">אלפון משפחות</a><a href="#businesses" data-v="businesses">עסקים</a><a href="#pros" data-v="pros">בעלי מקצוע</a><a href="#shuls" data-v="shuls">בתי כנסת</a><a href="#gmachim" data-v="gmachim">גמ"חים</a><a href="#numbers" data-v="numbers">מספרים חשובים</a>
     </nav>

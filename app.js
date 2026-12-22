@@ -307,7 +307,7 @@ function openDrawer() {
   const cur = NAVKEY[S.view];
   const item = (href, icon, label, c, extra = '') => `<a href="${href}" ${extra}><span class="ico" style="background:${c[0]};color:${c[1]}">${ic(icon)}</span>${label}${/data-soon/.test(extra) ? '<span class="soon-tag">בקרוב</span>' : ''}</a>`;
   document.getElementById('sheet-root').innerHTML = `<div class="drawer-back" data-act="close-sheet"></div><div class="drawer" role="dialog" aria-modal="true" aria-label="תפריט"><nav aria-label="תפריט ראשי" style="display:contents">
-    <div class="dh"><span class="logo"><img src="logo.png" alt="" width="51" height="42"><span><b>אלפון <i>רכסים</i></b></span></span><button type="button" class="mini" data-act="close-sheet" aria-label="סגירת התפריט">${ic('x')}</button></div>
+    <div class="dh"><span class="logo"><img src="logo.png" alt="" width="158" height="48"></span><button type="button" class="mini" data-act="close-sheet" aria-label="סגירת התפריט">${ic('x')}</button></div>
     ${item('#home', 'home', 'בית', ['#D8EAF7', '#103B70'], cur === 'home' ? 'aria-current="page"' : '')}
     ${HOME_TILES.map(t => item(tileSoon(t) ? '#home' : t.href, t.i, t.l, t.c, tileSoon(t) ? `data-soon="${esc(t.l)}"` : (t.href === '#' + S.view ? 'aria-current="page"' : ''))).join('')}
     <hr>
