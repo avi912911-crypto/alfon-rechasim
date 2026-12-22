@@ -117,13 +117,17 @@ function pickAd(slot, k) {
   const list = S.ads.filter(a => (a.slots || []).includes(slot));
   return list.length ? list[(S.adIdx + k) % list.length] : null;
 }
-const adHref = x => safeUrl(x.link) || (x.phone ? `tel:${dig(x.phone)}` : '');
+// פרסומת שהלחיצה עליה פותחת מייל לאלפון. הכתובת נלקחת מההגדרות, ולכן מתעדכנת בכל הפרסומות יחד
+const MAIL_LINK = 'https://rechasim.alfon.co.il/#mail';
+const isMailAd = x => (x.link || '') === MAIL_LINK;
+const mailHref = () => S.settings.contactEmail ? `mailto:${S.settings.contactEmail}?subject=${encodeURIComponent('פרסום באלפון רכסים')}` : '';
+const adHref = x => isMailAd(x) ? mailHref() : safeUrl(x.link) || (x.phone ? `tel:${dig(x.phone)}` : '');
 function adImg(x, cls, tag) {
   const h = adHref(x);
   const inner = `<img src="${esc(x.image_url)}" alt="${esc(x.name)}${x.line ? ' · ' + esc(x.line) : ''}" loading="lazy"><span class="adtag ontop">פרסומת${tag ? ' · ' + tag : ''}</span>`;
   return h ? `<a class="${cls} ad-img" href="${esc(h)}" ${/^https?:/.test(h) ? 'target="_blank" rel="noopener sponsored"' : ''} aria-label="פרסומת: ${esc(x.name)}">${inner}</a>` : `<aside class="${cls} ad-img" aria-label="פרסומת: ${esc(x.name)}">${inner}</aside>`;
 }
-const phoneBtn = (x, label) => x.phone ? `<a class="btn sm" href="tel:${dig(x.phone)}">${ic('phone')}${esc(label || x.phone)}</a>` : (safeUrl(x.link) ? `<a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener sponsored">לפרטים</a>` : '');
+const phoneBtn = (x, label) => isMailAd(x) ? (mailHref() ? `<a class="btn sm" href="${esc(mailHref())}">כתבו לנו</a>` : '') : x.phone ? `<a class="btn sm" href="tel:${dig(x.phone)}">${ic('phone')}${esc(label || x.phone)}</a>` : (safeUrl(x.link) ? `<a class="btn sm" href="${esc(x.link)}" target="_blank" rel="noopener sponsored">לפרטים</a>` : '');
 const AD_A = () => { const x = pickAd('A', 0); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-a', 'A'); return `<aside class="ad-a" aria-label="פרסומת: ${esc(x.name)}"><div class="ad-logo" aria-hidden="true">${esc(x.name[0])}</div><div><span class="adtag">פרסומת</span><div class="t">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div></div>${phoneBtn(x)}</aside>`; };
 const AD_B = () => { const x = pickAd('B', 1); if (!x) return ''; if (x.image_url) return adImg(x, 'ad-b', ''); return `<div class="ad-b" role="group" aria-label="פרסומת: ${esc(x.name)}"><span class="adtag">פרסומת</span><div class="big">${esc(x.name)}</div><div class="muted small">${esc(x.line)}</div>${phoneBtn(x, 'התקשרו')}</div>`; };
 const AD_C = n => { const l = S.ads.filter(a => (a.slots || []).includes('C')); if (!l.length) return ''; const x = l[(n + S.adIdx) % l.length]; if (x.image_url) return adImg(x, 'ad-c', ''); return `<div class="ad-c" role="group" aria-label="פרסומת: ${esc(x.name)}"><div><span class="adtag">פרסומת</span><div><b>${esc(x.name)}</b> · ${esc(x.line)}</div></div>${phoneBtn(x)}</div>`; };
@@ -799,7 +803,8 @@ function admAds(d) {
     <section class="card"><h2>העלאת פרסומת</h2>
       <div class="two"><div class="f"><label for="ad-name">שם המפרסם</label><input id="ad-name" data-adf="name" maxlength="60" value="${esc(f.name)}" ${e.name ? 'aria-invalid="true" aria-describedby="ad-name-e"' : ''}>${err(e.name, 'ad-name-e')}</div><div class="f"><label for="ad-phone">טלפון</label><input id="ad-phone" data-adf="phone" inputmode="tel" maxlength="20" value="${esc(f.phone)}"></div></div>
       <div class="f"><label for="ad-line">שורת טקסט</label><input id="ad-line" data-adf="line" maxlength="120" value="${esc(f.line)}"><span class="hint">מוצגת כשאין תמונה, וגם כתיאור לקוראי מסך.</span></div>
-      <div class="f"><label for="ad-link">קישור <span class="hint">(לא חובה)</span></label><input id="ad-link" data-adf="link" type="url" dir="ltr" maxlength="200" placeholder="https://" value="${esc(f.link)}" ${e.link ? 'aria-invalid="true" aria-describedby="ad-link-e"' : ''}>${err(e.link, 'ad-link-e')}</div>
+      <div class="f"><label class="check"><input type="checkbox" id="ad-mail" ${f.link === MAIL_LINK ? 'checked' : ''} ${e.mail ? 'aria-invalid="true" aria-describedby="ad-mail-e"' : ''}><span>לחיצה על הפרסומת פותחת מייל לאלפון</span></label>${err(e.mail, 'ad-mail-e')}${f.link === MAIL_LINK && S.settings.contactEmail ? `<span class="hint">המייל יישלח אל <bdi dir="ltr">${esc(S.settings.contactEmail)}</bdi></span>` : ''}</div>
+      <div class="f" ${f.link === MAIL_LINK ? 'hidden' : ''}><label for="ad-link">קישור <span class="hint">(לא חובה)</span></label><input id="ad-link" data-adf="link" type="url" dir="ltr" maxlength="200" placeholder="https://" value="${esc(f.link)}" ${e.link ? 'aria-invalid="true" aria-describedby="ad-link-e"' : ''}>${err(e.link, 'ad-link-e')}</div>
       <div class="f"><label for="ad-file">תמונה <span class="hint">(לא חובה)</span></label><input id="ad-file" type="file" accept="image/jpeg,image/png,image/webp" style="padding-top:12px" ${e.file ? 'aria-invalid="true" aria-describedby="ad-file-e"' : ''}>${err(e.file, 'ad-file-e')}${f.file ? `<span class="hint">נבחר: ${esc(f.file.name)}</span>` : ''}</div>
       <fieldset style="border:0;padding:0;margin:0"><legend style="font-weight:600;margin-bottom:8px">איפה להציג</legend>${SL.map(([k, l]) => `<label class="check"><input type="checkbox" data-adslot="${k}" ${f.slots.includes(k) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
       <div class="two"><div class="f"><label for="ad-s">מתאריך <span class="hint">(לא חובה)</span></label><input id="ad-s" type="date" data-adf="starts" value="${esc(f.starts)}"></div><div class="f"><label for="ad-e">עד תאריך <span class="hint">(לא חובה)</span></label><input id="ad-e" type="date" data-adf="ends" value="${esc(f.ends)}"></div></div>
@@ -826,7 +831,7 @@ function admSettings(d) {
     <section class="card"><h2>תשלומים ופרטי קשר</h2>
       <div class="two"><div class="f"><label for="sf-bp">מחיר רישום עסק</label><input id="sf-bp" data-sf="bizPrice" value="${esc(sf.bizPrice)}" placeholder="למשל: 50 ₪ לחודש"></div><div class="f"><label for="sf-bl">קישור לתשלום עסקים ביופיי</label><input id="sf-bl" data-sf="bizPayLink" type="url" dir="ltr" value="${esc(sf.bizPayLink)}" placeholder="https://"></div></div>
       <div class="two"><div class="f"><label for="sf-sp">מחיר מנוי (חיפוש לפי רחוב)</label><input id="sf-sp" data-sf="subPrice" value="${esc(sf.subPrice)}"></div><div class="f"><label for="sf-sl">קישור לתשלום מנוי ביופיי</label><input id="sf-sl" data-sf="subLink" type="url" dir="ltr" value="${esc(sf.subLink)}" placeholder="https://"></div></div>
-      <div class="f"><label for="sf-ce">מייל לפניות בנושא פרטיות</label><input id="sf-ce" data-sf="contactEmail" type="email" dir="ltr" value="${esc(sf.contactEmail)}"></div>
+      <div class="f"><label for="sf-ce">המייל של האלפון, לפניות בנושא פרטיות ופרסום</label><input id="sf-ce" data-sf="contactEmail" type="email" dir="ltr" value="${esc(sf.contactEmail)}"></div>
       <div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>
     ${window.ADM_X ? window.ADM_X.settingsCard(sf) : ''}
     <section class="card"><h2>מנויים (${d.subs.length})</h2><p class="muted" style="margin:0">אחרי שמנוי שילם ביופיי, מוסיפים כאן את המייל שאיתו הוא נכנס לאתר.</p>
@@ -982,6 +987,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.ostatus) adminDo(() => api.adminUpdate('print_orders', t.dataset.ostatus, { status: t.value }), 'נשמר');
   if (t.dataset.bpaid) adminDo(() => api.adminUpdate('businesses', t.dataset.bpaid, { paid_until: t.value || null }), 'נשמר');
   if (t.dataset.adslot && a.adForm) { const s = new Set(a.adForm.slots); t.checked ? s.add(t.dataset.adslot) : s.delete(t.dataset.adslot); a.adForm.slots = [...s]; }
+  if (t.id === 'ad-mail' && a.adForm) { a.adForm.link = t.checked ? MAIL_LINK : ''; a.adForm.errors = {}; render(); const c = document.getElementById('ad-mail'); if (c) c.focus(); return; }
   if (t.id === 'ad-file' && a.adForm) {
     const f = t.files[0]; a.adForm.errors = {};
     if (f && !imgOk(f)) { a.adForm.file = null; a.adForm.errors = { file: 'הקובץ צריך להיות JPG, PNG או WebP, עד 500KB' }; } else a.adForm.file = f || null;
@@ -1093,6 +1099,7 @@ document.addEventListener('click', async e => {
     case 'ad-save': {
       const f = a.adForm, er = {};
       if (!f.name.trim()) er.name = 'צריך שם מפרסם'; if (f.link && !safeUrl(f.link.trim())) er.link = 'קישור צריך להתחיל ב-https://';
+      if (isMailAd(f) && !S.settings.contactEmail) er.mail = 'קודם ממלאים את המייל של האלפון, בלשונית "הגדרות"';
       if (!f.slots.length) { toast('צריך לבחור לפחות מקום אחד להצגה'); return; }
       f.errors = er; if (Object.keys(er).length) { render(); focusErr(); return; }
       adminDo(async () => {
