@@ -80,14 +80,15 @@ function famRec(f, q = '', opt = {}) {
     side = `<button type="button" class="gate-btn" data-act="human" aria-label="הצגת הפרטים של משפחת ${esc(f.last)}">${ic('eye')}הצגה</button>`;
   } else {
     const main = ph.find(p => !p[2]);
-    if (main) side = `<a class="call" href="tel:${dig(main[1])}" aria-label="חיוג למשפחת ${esc(f.last)}, ${esc(main[1])}">${ic('phone')}<span class="lbl">חיוג</span></a>`;
+    if (f.held) side = `<span class="lockline">${ic('lock')}${f.held === 'quota' ? 'זמין מחר' : 'חפשו שם מלא'}</span>`;
+    else if (main) side = `<a class="call" href="tel:${dig(main[1])}" aria-label="חיוג למשפחת ${esc(f.last)}, ${esc(main[1])}">${ic('phone')}<span class="lbl">חיוג</span></a>`;
     else if (f.locked) side = `<span class="lockline">${ic('lock')}${as === 'human' ? 'לרשומים' : 'לא מוצג'}</span>`;
     else side = `<span class="lockline">${ic('eye')}טלפון לא מוצג</span>`;
     const items = ph.map(([l, n, fx]) => fx ? `<span><span class="k">${esc(l)}</span><span class="n">${esc(n)}</span></span>` : `<a href="tel:${dig(n)}"><span class="k">${esc(l)}</span><span class="n">${esc(n)}</span></a>`);
     if (f.email) items.push(`<a href="mailto:${esc(f.email)}"><span class="k">מייל</span><span class="n">${esc(f.email)}</span></a>`);
     if (items.length) lines = `<div class="phs">${items.join('')}</div>`;
   }
-  const adLine = gated ? `<span>פרטים אחרי אימות קצר</span>` : (a ? hl(a, paid() ? q : '') : '<span>כתובת לא מוצגת</span>');
+  const adLine = gated ? `<span>פרטים אחרי אימות קצר</span>` : (f.held ? `<span>${f.held === 'quota' ? 'הפרטים יוצגו שוב מחר' : 'הפרטים מוצגים בחיפוש של שתי אותיות ומעלה'}</span>` : a ? hl(a, paid() ? q : '') : '<span>כתובת לא מוצגת</span>');
   const main = !gated && ph.find(p => !p[2]);
   const copy = main && !opt.preview ? `<button type="button" class="mini copybtn" data-copy="${esc(main[1])}" aria-label="העתקת המספר ${esc(main[1])}">${ic('copy')}</button>` : '';
   const star = f.id && !opt.preview ? starBtn('f:' + f.id, 'משפחת ' + f.last) : '';
@@ -221,7 +222,7 @@ function homeResults() {
   const grp = (title, href, n, html) => `<div class="rgroup"><div class="section-head"><h3>${title} <span class="count">${n}</span></h3>${href ? `<a class="btn ghost sm" href="${href}">לכולם</a>` : ''}</div>${html}</div>`;
   if (H.loading && !fams.length && !biz.length && !pros.length && !more.count) return `<section class="section"><div class="list" role="status" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></section>`;
   return `<section class="section" aria-label="תוצאות"><div class="section-head"><h2>תוצאות</h2><span class="count" aria-live="polite">${total} תוצאות</span></div>${
-    total ? `${fams.length ? grp('משפחות', famTotal > fams.length ? '#families' : '', famTotal, `${human() ? '' : gateBar()}<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>`) : ''}${biz.length ? grp('עסקים', biz.length > 4 ? '#businesses' : '', biz.length, `<div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${pros.length ? grp('בעלי מקצוע', pros.length > 4 ? '#pros' : '', pros.length, `<div class="bgrid">${pros.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${more.html}`
+    total ? `${fams.length ? grp('משפחות', famTotal > fams.length ? '#families' : '', famTotal, `${human() ? quotaBar(fams) : gateBar()}<div class="list">${fams.map(f => famRec(f, S.q)).join('')}</div>`) : ''}${biz.length ? grp('עסקים', biz.length > 4 ? '#businesses' : '', biz.length, `<div class="bgrid">${biz.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${pros.length ? grp('בעלי מקצוע', pros.length > 4 ? '#pros' : '', pros.length, `<div class="bgrid">${pros.slice(0, 4).map(b => bizCard(b, S.q)).join('')}</div>`) : ''}${more.html}`
       : `<div class="empty">${ic('search')}<b>לא מצאנו את "${esc(S.q)}"</b><span class="muted">${famKind() ? 'אפשר לנסות כתיב אחר או רק שם משפחה.' : 'אפשר לנסות מילה אחרת.'}</span><button type="button" class="btn" data-homekind="${famKind() ? 'services' : 'family'}">${famKind() ? 'חיפוש בעסקים ובשירותים' : 'חיפוש במשפחות'}</button><button type="button" class="btn" data-act="clear-home">ניקוי החיפוש</button></div>`}</section>`;
 }
 async function loadHome() {
@@ -259,6 +260,8 @@ function vFamilies() {
     </section>
   </div></div>`;
 }
+// הודעה כשהגיעו למכסה היומית (המכסה עצמה נאכפת במסד)
+const quotaBar = rows => rows.some(f => f.held === 'quota') ? `<div class="note wait" role="status" style="margin-bottom:12px">${ic('shield')}<div><b>הגעתם למכסת הצפייה היומית.</b> כדי לשמור על פרטי התושבים, אפשר לראות מספר מוגבל של משפחות ביום. משפחות שכבר ראיתם היום יישארו זמינות, והשאר ייפתחו מחר.${S.me.kind === 'human' ? ' לתושבים רשומים יש מכסה גדולה יותר. <a href="#register">להרשמה</a>' : ''}</div></div>` : '';
 function gateBar() { return human() ? '' : `<div class="note wait" style="margin-bottom:12px">${ic('shield')}<div><b>כתובות וטלפונים מוצגים אחרי אימות קצר.</b> זה מגן על פרטי התושבים מאיסוף אוטומטי. <button type="button" class="btn sm" data-act="human" style="margin-inline-start:8px">אני לא רובוט</button></div></div>`; }
 function renderFamList() {
   const el = document.getElementById('fam-list'); if (!el) return;
@@ -276,7 +279,7 @@ function renderFamList() {
     return;
   }
   // באנר C: אחרי השורה השלישית, ואחר כך כל 10 שורות
-  let html = gateBar(), open = false, cur = '', row = 0, adN = 0;
+  let html = gateBar() + quotaBar(F.rows), open = false, cur = '', row = 0, adN = 0;
   const close = () => { if (open) { html += '</div>'; open = false; } };
   F.rows.forEach((f, i) => {
     const k = f.last[0];
@@ -293,7 +296,7 @@ async function loadFams(more) {
   const F = S.fam, my = ++F.seq;
   F.loading = true; if (!more) { F.rows = []; F.err = ''; } renderFamList();
   try {
-    const r = await api.searchFamilies({ q: S.q, letter: S.letter, street: S.street, limit: 50, offset: more ? F.rows.length : 0 });
+    const r = await api.searchFamilies({ q: S.q, letter: S.letter, street: S.street, limit: 20, offset: more ? F.rows.length : 0 });
     if (my !== F.seq) return;
     F.rows = more ? F.rows.concat(r.rows) : r.rows; F.total = r.total; F.err = '';
   } catch (e) { if (my !== F.seq) return; F.err = api.friendly(e); if (more) fail(e); }
@@ -639,6 +642,7 @@ function policyHtml() {
     <p>השימוש באתר ומסירת הפרטים נעשים באחריות המשתמש בלבד. אלפון אינו אחראי לנזקים, תקלות טכניות, שיבושים או דליפת מידע הנובעים מתפקודם של ספקי השירות החיצוניים, רשתות תקשורת או גורמי צד שלישי שאינם בשליטתו הישירה. <strong>אין למסור דרך הטופס מידע רגיש, סודי או פיננסי.</strong></p>
     <b>שימוש בפרטים שבאלפון</b>
     <p>הפרטים שבאלפון מיועדים ליצירת קשר אישי וקהילתי בין תושבי רכסים. אין להעתיק אותם באופן מרוכז, להעביר אותם לאחרים כרשימה, לבנות מהם מאגר או להשתמש בהם לפרסום, לשיווק או למסחר. האיסור חל על המשתמשים באתר ובאלפון המודפס. אלפון עצמו פועל לפי האמור במדיניות זו.</p>
+    <p>כדי למנוע העתקה של האלפון, אנחנו שומרים עד יומיים אילו משפחות הוצגו לכל משתמש. המידע משמש רק לחישוב המכסה היומית. אם משתמש הגיע למכסה, נשמר רישום על כך עד 30 יום.</p>
     <b>זכויותיך ובקשות הסרה או מחיקה</b>
     <p>אפשר לעיין, לעדכן ולמחוק את הפרטים בכל עת ב"אזור שלי". לבירור לגבי המידע שנמסר, לבקשת עדכון, להסרה מרשימת התפוצה או למחיקה מהאלפון, ניתן לפנות אלינו בכל עת בדוא"ל: <a href="mailto:${mail}"><bdi dir="ltr">${mail}</bdi></a></p>
     <p class="small muted">עודכן ב-23.12.2026</p>`;

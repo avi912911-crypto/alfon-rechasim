@@ -84,7 +84,7 @@
       },
       async logout() { await sb.auth.signOut(); },
 
-      searchFamilies: o => rpc('alfon_search', { p_q: o.q || '', p_letter: o.letter || '', p_street: o.street || '', p_limit: o.limit || 50, p_offset: o.offset || 0 }),
+      searchFamilies: o => rpc('alfon_search', { p_q: o.q || '', p_letter: o.letter || '', p_street: o.street || '', p_limit: o.limit || 20, p_offset: o.offset || 0 }),
       letters: () => rpc('alfon_letters'),
       businesses: async () => (await rpc('public_businesses')).map(b => ({ ...b, logo_url: mediaUrl(b.logo_path) })),
       async settings() { const d = await ok(sb.from('settings').select('data').eq('id', 1).maybeSingle()); return d ? d.data : {}; },
@@ -198,6 +198,7 @@
       const f = D.families.find(x => x.owner_id === 'me');
       return f && f.status === 'approved' ? 'member' : 'human';
     };
+    const seen = new Set(); // הדגמת המכסה היומית
     const fileUrl = f => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
     const api = {
       live: false, shortView, mediaUrl: p => p,
@@ -217,8 +218,15 @@
           .filter(f => !o.letter || f.last_name.startsWith(o.letter))
           .filter(f => !paid || !o.street || (f.street === o.street && (f.vis || {}).addr !== 'h'))
           .sort((a, b) => a.last_name.localeCompare(b.last_name, 'he') || a.first_name.localeCompare(b.first_name, 'he'));
-        const total = m.length, off = o.offset || 0, lim = Math.min(o.limit || 50, 50);
-        const rows = m.slice(off, off + lim).map(f => k === 'guest' ? { id: f.id, last: f.last_name, first: f.first_name, locked: false } : shortView(f, k));
+        const total = m.length, off = o.offset || 0, lim = Math.min(o.limit || 20, 20);
+        const short = (o.q || '').replace(/\s/g, '').length === 1, max = { human: 60, member: 150, paid: 300 }[k] || 0;
+        const rows = m.slice(off, off + lim).map(f => {
+          if (k === 'guest') return { id: f.id, last: f.last_name, first: f.first_name, locked: false };
+          const v = shortView(f, k);
+          if (!['street', 'home', 'm1', 'm2', 'fax', 'email'].some(x => v[x])) return v;
+          if (!short && !seen.has(f.id) && seen.size < max) seen.add(f.id);
+          return !short && seen.has(f.id) ? v : { id: v.id, last: v.last, first: v.first, locked: v.locked, held: short ? 'short' : 'quota' };
+        });
         return wait({ total, rows, viewer: k });
       },
       async letters() {
