@@ -633,6 +633,23 @@ svg.dt .dt-f{fill:currentColor;fill-opacity:.2;stroke:none}
 .skip:focus{top:12px}
 .hero .hero-title{text-shadow:0 0 2px rgba(0,0,0,.55),0 2px 16px rgba(0,0,0,.5)}
 .hero .shade{background:linear-gradient(180deg,rgba(11,37,71,.12) 0%,rgba(11,37,71,.42) 50%,rgba(11,37,71,.66) 100%)}
+/* מחירים וביטולים */
+.pgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s24);align-items:stretch}
+.pcard{display:flex;flex-direction:column;gap:var(--s16)}
+.pcard h2,.pcard p{margin:0}
+.pcard .benefits{margin:0;flex:1;align-content:start}
+.pcard .btn.block{width:100%}
+.pbig{display:grid;gap:2px}
+.pbig b{font-family:var(--font-head);font-size:34px;line-height:1.2;color:var(--primary)}
+.miss{background:var(--accent-soft);color:var(--accent-ink);border:1px dashed var(--accent);border-radius:6px;padding:0 6px}
+.plan .price .amt{font-size:20px;color:var(--primary)}
+.cancel-strip{margin-top:var(--s32);display:flex;justify-content:space-between;align-items:center;gap:var(--s16);flex-wrap:wrap}
+.cancel-strip>div{flex:1 1 320px;min-width:0}
+.cancel-strip h2{margin:0;font-size:20px}
+.cancel-strip p{margin:4px 0 0;overflow-wrap:anywhere}
+@media (max-width:1023px){.pgrid{grid-template-columns:minmax(0,1fr)}}
+.a11y-foot{flex-wrap:wrap;padding-inline:16px}
+.a11y-foot b{font-weight:700}
 .a11y-foot{display:flex;justify-content:center;gap:10px;margin:32px 0 8px;font-size:16px;color:var(--muted)}
 .a11y-foot a{color:var(--primary)}
 [role="dialog"]:focus{outline:none}
@@ -927,5 +944,6 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 <script src="nedarim.js"></script>
 <script src="home.js"></script>
 <script src="a11y.js"></script>
+<script src="shop.js"></script>
 </body>
 </html>

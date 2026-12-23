@@ -26,7 +26,9 @@
     if (e === 'cancel') return '';
     const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
     if (/rate_limited/.test(m)) return 'יותר מדי חיפושים בזמן קצר. נסו שוב בעוד כמה דקות.';
-    if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה הזמנות היום. אפשר לנסות שוב מחר.';
+    if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה בקשות היום. אפשר לנסות שוב מחר.';
+    if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
+    if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
     if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
     if (/request_handled/.test(m)) return 'הבקשה הזו כבר טופלה. רעננו את הנתונים.';
     if (/request_incomplete/.test(m)) return 'חסרים פרטים בבקשה. פותחים אותה ומשלימים.';
@@ -114,6 +116,9 @@
         return ok(sb.from('businesses').insert(row).select().single());
       },
       submitPrintOrder: row => ok(sb.from('print_orders').insert(row)),
+      // שלב 11: רכישות וביטולים
+      shopOrder: row => ok(sb.from('shop_orders').insert(row)),
+      cancelRequest: row => ok(sb.from('cancel_requests').insert(row)),
 
       /* שלב 2: גמ"חים, בתי כנסת, מספרים חשובים */
       gmachim: () => rpc('public_gmachim'),
@@ -261,6 +266,9 @@
       },
       async submitPrintOrder(row) { D.orders.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 400); },
 
+      async shopOrder(row) { const s = D.settings, pr = row.kind === 'sub' ? s.subPrice : row.kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice; D.shopOrders.unshift(Object.assign({ id: uid(), status: 'new', email: 'demo@example.com', amount: parseFloat(pr) || 0, until: null, created_at: now() }, row)); return wait(true, 300); },
+      async cancelRequest(row) { D.cancels.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 300); },
+
       async gmachim() { return wait(D.gmachim.filter(g => g.status === 'approved').map(g => ({ ...g, phone: g.show_phone ? g.phone : '' })), 80); },
       async synagogues() { return wait(D.synagogues.filter(s => s.status === 'approved').map(s => ({ ...s, image_url: s.image_path, gabbai_name: s.show_gabbai ? s.gabbai_name : '', gabbai_phone: s.show_gabbai ? s.gabbai_phone : '' })), 80); },
       async numbers() { return wait(D.numbers, 50); },
@@ -286,7 +294,7 @@
         }, 200);
       },
       async adminInsert(t, row) { const r = Object.assign({ id: uid(), created_at: now() }, row); D[TBL[t]].unshift(r); log(t + ':insert', r.name || r.last_name || ''); return wait(r); },
-      async adminUpdate(t, id, patch) { const r = D[TBL[t]].find(x => x.id === id); Object.assign(r, patch); log(t + ':update', r.name || (r.last_name ? r.last_name + ', ' + r.first_name : '')); return wait(r); },
+      async adminUpdate(t, id, patch) { const r = D[TBL[t]].find(x => x.id === id); Object.assign(r, patch); if (t === 'cancel_requests') r.id_number = ''; log(t + ':update', r.name || (r.last_name ? r.last_name + ', ' + r.first_name : '')); return wait(r); },
       async adminDelete(t, id, key) { D[TBL[t]] = D[TBL[t]].filter(x => x[key || 'id'] !== id); log(t + ':delete', id); return wait(true); },
       async saveSettings(data) { D.settings = data; log('settings:update', ''); return wait(true); },
       async addSubscription(email, until, note) {
@@ -307,7 +315,7 @@
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };
-    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs' };
+    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs', shop_orders: 'shopOrders', cancel_requests: 'cancels' };
     return api;
   }
 
@@ -380,12 +388,12 @@
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
       // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
-      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [],
+      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,
-        printReq: { enabled: true, price: '40 ₪', payLink: 'https://www.upay.co.il/', shipMsg: 'האלפון המודפס יישלח בדואר בחודש שבט.' },
-        bizPrice: '', bizPayLink: 'https://www.upay.co.il/', subPrice: '', subLink: '', contactEmail: ''
+        printReq: { enabled: true, price: '', payLink: '', shipMsg: 'האלפון המודפס יישלח בדואר בחודש שבט.' },
+        bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: ''
       }
     };
   }
