@@ -31,7 +31,7 @@ const REC = {};
 const moreBtn = (k, label) => `<button type="button" class="mini morebtn" data-more="${esc(k)}" aria-label="עוד אפשרויות: ${esc(label)}">${ic('more')}</button>`;
 const avColor = s => { const c = (s || '').charCodeAt(0) || 0; return 'c' + (c % 5); };
 const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 120, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
-const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
+const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, offers: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
 const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', trade: '', area: '', emergency: false, logo: null, errors: {}, agree: false, done: false, busy: false });
 
 const S = {
@@ -467,9 +467,10 @@ function vRegister() {
     <div class="privacy-q" style="border:0"><b>אלפון מודפס</b><label class="check"><input type="checkbox" id="r-print" ${r.print ? 'checked' : ''}><span>לכלול את המשפחה גם באלפון המודפס, שנשלח למי שמזמין אותו</span></label>${r.print ? `<label class="check"><input type="checkbox" id="r-print-phone" ${r.printPhone ? 'checked' : ''}><span>לכלול גם את מספרי הטלפון בהדפסה</span></label>` : ''}<div class="explain">עותק מודפס שכבר נשלח לא ניתן לעדכן או להסיר. שינוי שתעשו ייכנס בהפקה הבאה.</div></div>
     <div class="actions"><button type="button" class="btn" data-go="1">חזרה</button>${r.editId ? `<button type="button" class="btn primary" data-act="submit-reg" ${r.busy ? 'disabled' : ''}>${r.busy ? 'שומר…' : 'שמירת השינויים'}</button>` : '<button type="button" class="btn primary" data-go="3">המשך</button>'}</div>`;
   }
-  if (r.step === 3) b = `<h2>אישור ושליחה</h2><div class="policy" tabindex="0" role="region" aria-label="תקציר מדיניות הפרטיות">${policyHtml(true)}</div>
-    <label class="check"><input type="checkbox" id="agree" ${r.agree ? 'checked' : ''}><span><b>קראתי והבנתי את <a href="#privacy" target="_blank">מדיניות הפרטיות</a></b>, ואני מסכים לפרסום הפרטים לפי מה שבחרתי.</span></label>
+  if (r.step === 3) b = `<h2>אישור ושליחה</h2><div class="policy" tabindex="0" role="region" aria-label="תקציר מדיניות הפרטיות">${policyHtml()}</div>
+    <label class="check"><input type="checkbox" id="agree" ${r.agree ? 'checked' : ''}><span><b>קראתי ואני מאשר/ת את <a href="#privacy" target="_blank">מדיניות הפרטיות</a></b>, ומסכים/ה לפרסום הפרטים לפי מה שבחרתי.</span></label>
     <label class="check"><input type="checkbox" id="updates" ${r.updates ? 'checked' : ''}><span>אשמח לקבל עדכונים קהילתיים במייל (לא חובה)</span></label>
+    <label class="check"><input type="checkbox" id="offers" ${r.offers ? 'checked' : ''}><span>אני מסכים/ה לקבל במייל הצעות מסחריות מאלפון (לא חובה, אפשר לבטל בכל רגע)</span></label>
     <div class="actions"><button type="button" class="btn" data-go="2">חזרה</button><button type="button" class="btn primary" data-act="submit-reg" ${r.agree && !r.busy ? '' : 'disabled'}>${r.busy ? 'שולח…' : 'שליחה לאישור'}</button></div>`;
   return `<div class="wrap page"><h1 class="sr">${r.editId ? 'עדכון פרטי המשפחה' : 'הרשמת המשפחה לאלפון'}</h1><div class="flow"><section class="card" aria-label="הרשמת משפחה">${prog}${b}</section>
     <aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך זה ייראה באלפון</span><div class="seg" role="group" aria-label="כך רואה" style="justify-self:start">${[['human', 'מבקר'], ['member', 'תושב רשום']].map(([k, l]) => `<button type="button" data-pvas="${k}" aria-pressed="${S.pvAs === k}">${l}</button>`).join('')}</div><div id="pv-side"></div></aside></div></div>`;
@@ -498,7 +499,7 @@ async function submitReg() {
   r.busy = true; render();
   try {
     const row = regRow();
-    if (r.editId) { row.id = r.editId; } else { row.policy_version = CFG.policyVersion || ''; }
+    if (r.editId) { row.id = r.editId; } else { row.policy_version = POLICY_VERSION; if (r.offers) row.wants_offers = true; }
     const before = S.my.family;
     const saved = await api.saveFamily(row);
     r.pendingAgain = !!(r.editId && before && before.status === 'approved' && saved.status === 'pending');
@@ -538,6 +539,7 @@ function vMe() {
       <dl class="kv"><dt>שם</dt><dd>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</dd><dt>כתובת</dt><dd>${esc(`${f.street} ${f.house_num}`.trim() || '—')}</dd><dt>טלפון בית</dt><dd>${esc(f.home || '—')}</dd><dt>פלאפון 1</dt><dd>${f.m1 ? esc(f.m1) + (f.m1_name ? ' · ' + esc(f.m1_name) : '') : '—'}</dd><dt>פלאפון 2</dt><dd>${f.m2 ? esc(f.m2) + (f.m2_name ? ' · ' + esc(f.m2_name) : '') : '—'}</dd><dt>פקס</dt><dd>${esc(f.fax || '—')}</dd><dt>מייל</dt><dd>${esc(f.email || '—')}</dd><dt>אלפון מודפס</dt><dd>${f.in_print ? (f.print_phones ? 'כלולים, כולל טלפונים' : 'כלולים, בלי טלפונים') : 'לא כלולים'}</dd></dl>
       <div><button type="button" class="btn" data-act="edit">עריכת פרטים</button></div></section>
     <section class="card"><h2>מי רואה מה</h2>${FIELDS.map(([k, l]) => `<div class="f"><label for="me-${k}">${l}</label><select id="me-${k}" data-mevis="${k}"><option value="p" ${v[k] === 'p' ? 'selected' : ''}>כולם</option><option value="m" ${v[k] === 'm' ? 'selected' : ''}>רק תושבים רשומים ומאושרים</option><option value="h" ${v[k] === 'h' ? 'selected' : ''}>לא להציג</option></select></div>`).join('')}<span class="small muted">שינוי נשמר מיד.</span></section>
+    <section class="card"><h2>הודעות במייל</h2><label class="check"><input type="checkbox" id="me-updates" data-memail="wants_updates" ${f.wants_updates ? 'checked' : ''}><span>עדכונים קהילתיים</span></label><label class="check"><input type="checkbox" id="me-offers" data-memail="wants_offers" ${f.wants_offers ? 'checked' : ''}><span>הצעות מסחריות מאלפון</span></label><span class="small muted">לא חובה. שינוי נשמר מיד.</span></section>
     ${window.meExtras ? window.meExtras() : ''}
     ${sub}
     <section class="card"><h2>הסרה מהאלפון</h2>${m.confirmDelete ? `<div class="note wait">${ic('alert')}<div><b>למחוק את הרשומה לצמיתות?</b> היא תוסר מהאלפון מיד, ואי אפשר לשחזר אותה. עותקים מודפסים שכבר נשלחו לא ישתנו.</div></div><div class="actions" style="justify-content:flex-start"><button type="button" class="btn danger" data-act="do-delete">כן, למחוק</button><button type="button" class="btn" data-act="cancel-delete">ביטול</button></div>` : `<p class="muted" style="margin:0">אפשר להסיר את המשפחה מהאלפון בכל רגע.</p><div><button type="button" class="btn danger" data-act="ask-delete">הסרת הרשומה</button></div>`}</section>
@@ -620,20 +622,25 @@ async function submitBiz() {
 }
 
 /* ---------- מדיניות פרטיות ---------- */
-function policyHtml(short) {
-  const mail = S.settings.contactEmail ? `<bdi>${esc(S.settings.contactEmail)}</bdi>` : 'כתובת המייל של מנהלי האלפון';
-  return `<b>מה נשמר ולמה</b><ul>
-    <li>נשמרים: שם משפחה ושם פרטי, רחוב ומספר בית, טלפון בית, פלאפונים ושמות בעליהם, פקס ומייל אם מסרתם, מה בחרתם להציג, ותאריך ההסכמה.</li>
-    <li>המייל שאיתו נכנסתם לאתר נשמר, וגלוי למנהלי האלפון בלבד. הם משתמשים בו כדי לפנות אליכם בנוגע לרישום. עדכונים קהילתיים נשלחים רק אם ביקשתם, ואפשר לבטל בכל רגע מהאזור האישי.</li>
-    <li>המטרה היחידה היא אלפון קהילתי לתושבי רכסים. הפרטים לא נמכרים ולא נמסרים לאף גורם.</li>
-    <li>מה שסימנתם "כולם" גלוי לכל מבקר שעבר אימות "אני לא רובוט". מה שסימנתם "רק תושבים רשומים" גלוי רק למי שנרשם ואושר.</li>
-    <li>אלפון מודפס: אם בחרתם בכך, הפרטים יופיעו בעותק המודפס. עותק שכבר נשלח לא משתנה.</li>
-    <li>אבטחה: המידע מוצפן בהעברה ובאחסון, הגישה למנהלים עם אימות דו-שלבי, וכל פעולה של מנהל נרשמת ביומן.</li>
-    <li>ספקים: אחסון מאובטח (Supabase), אימות אנושי (Cloudflare), התחברות עם גוגל למי שבוחר בה, ויופיי לסליקת תשלומים. פרטי אשראי לא נשמרים אצלנו.</li>
-    <li>זכויותיכם: לעיין בפרטים, לתקן ולמחוק אותם בכל רגע מהאזור האישי. מחיקה מסירה מהאלפון מיד. לפניות בנושא פרטיות: ${mail}.</li>
-    <li>אסור להעתיק את פרטי האלפון או להשתמש בהם לפרסום או למסחר.</li></ul>${short ? '' : ''}<p class="small muted" style="margin:8px 0 0">נוסח זמני. את המדיניות הסופית צריך לאשר עורך דין בתחום הפרטיות.</p>`;
+// הנוסח לפי "מדיניות פרטיות.docx", עם התיקונים שאבי אישר ב-23.12.2026
+const POLICY_VERSION = '2026-12-23';
+const POLICY_MAIL = 'alfon.rechasim@gmail.com';
+function policyHtml() {
+  const mail = esc(S.settings.contactEmail || POLICY_MAIL);
+  return `<b>איך אנחנו מטפלים בפרטים שלכם?</b>
+    <p>בעת השארת פרטים ומילוי הטופס באתר ("אלפון"), אתם מצהירים ומסכימים כי הפרטים שמסרתם נמסרים מרצונכם החופשי, והם ישמשו את אלפון ויישמרו כחלק ממאגר הפניות והאלפון. אלפון רשאי לעשות בפרטים שימוש מסחרי, עסקי ושיווקי סביר וישיר, לרבות חזרה אליכם, טיפול בפנייתכם, מתן שירות, ועדכונים והצעות רלוונטיות מטעם אלפון, בכפוף להוראות כל דין.</p>
+    <p>הצעות מסחריות יישלחו רק למי שאישר זאת בתיבת סימון נפרדת, ואפשר לבטל בכל רגע ב"אזור שלי". הפרטים לא נמסרים לעסקים שמפרסמים באתר. על מי שנרשם לפני 23.12.2026 השימוש המסחרי לא יחול בלי הסכמה נוספת שלו.</p>
+    <b>אופן העברת המידע ושמירתו</b><ul>
+    <li>הפרטים נשמרים במסד נתונים מאובטח של Supabase, ומוצגים באלפון לפי מה שבחרתם. המייל שאיתו נכנסתם לאתר גלוי למנהלי האלפון בלבד.</li>
+    <li>המידע מעובד אצל ספקי התשתית החיצוניים בהתאם למדיניות הפרטיות והאבטחה שלהם: Supabase (שמירת הנתונים), Cloudflare (אימות "אני לא רובוט"), גוגל (למי שמתחבר דרכה) ויופיי (תשלומים). פרטי אשראי לא נשמרים אצלנו.</li></ul>
+    <b>מידע טכני, ספאם ואחריות</b>
+    <p>האתר אינו מפעיל כלי מדידה או אנליטיקה ואינו שומר את פרטי הטופס באחסון הדפדפן המקומי (Local Storage). חיפושים אחרונים ומועדפים נשמרים בדפדפן שלכם. ספקי השירות החיצוניים מעבדים מידע טכני (כגון כתובת IP ונתוני דפדפן) לצורך תפעול טכני וסינון ספאם. מומלץ לעיין במדיניות הפרטיות של ספקים אלו לפני שליחת הטופס.</p>
+    <p>השימוש באתר ומסירת הפרטים נעשים באחריות המשתמש בלבד. אלפון אינו אחראי לנזקים, תקלות טכניות, שיבושים או דליפת מידע הנובעים מתפקודם של ספקי השירות החיצוניים, רשתות תקשורת או גורמי צד שלישי שאינם בשליטתו הישירה. <strong>אין למסור דרך הטופס מידע רגיש, סודי או פיננסי.</strong></p>
+    <b>זכויותיך ובקשות הסרה או מחיקה</b>
+    <p>אפשר לעיין, לעדכן ולמחוק את הפרטים בכל עת ב"אזור שלי". לבירור לגבי המידע שנמסר, לבקשת עדכון, להסרה מרשימת התפוצה או למחיקה מהאלפון, ניתן לפנות אלינו בכל עת בדוא"ל: <a href="mailto:${mail}"><bdi dir="ltr">${mail}</bdi></a></p>
+    <p class="small muted">עודכן ב-23.12.2026</p>`;
 }
-function vPrivacy() { return `<div class="wrap page" style="max-width:760px"><div class="page-head"><h1>מדיניות הפרטיות</h1></div><div class="card policy">${policyHtml(false)}</div></div>`; }
+function vPrivacy() { return `<div class="wrap page" style="max-width:760px"><div class="page-head"><h1>מדיניות הפרטיות</h1></div><div class="card policy">${policyHtml()}</div></div>`; }
 
 /* ================= ניהול ================= */
 const A = () => S.admin;
@@ -706,26 +713,27 @@ const famMail = (d, f) => (d.emails && d.emails[f.id]) || '';
 function mailLine(d, f) {
   const m = famMail(d, f);
   const mail = m ? `מייל כניסה: <a href="mailto:${esc(m)}"><bdi dir="ltr">${esc(m)}</bdi></a>` : d.emails ? 'מייל כניסה: אין' : 'מייל כניסה: לא נטען';
-  return `<div class="small muted" style="overflow-wrap:anywhere">${mail} · ${f.wants_updates ? '<b>מסכימים לקבל עדכונים</b>' : 'לא ביקשו עדכונים'}</div>`;
+  return `<div class="small muted" style="overflow-wrap:anywhere">${mail} · ${f.wants_updates ? '<b>מסכימים לקבל עדכונים</b>' : 'לא ביקשו עדכונים'} · ${f.wants_offers ? '<b>מסכימים להצעות מסחריות</b>' : 'בלי הצעות מסחריות'}</div>`;
 }
 // רק משפחות מאושרות שסימנו שהן רוצות עדכונים. בלי כפילויות
-function updateMails(d) {
+function updateMails(d, key = 'wants_updates') {
   const seen = new Set();
-  d.families.forEach(f => { if (f.status !== 'approved' || !f.wants_updates) return; const m = (famMail(d, f) || f.email || '').trim().toLowerCase(); if (m) seen.add(m); });
+  d.families.forEach(f => { if (f.status !== 'approved' || !f[key]) return; const m = (famMail(d, f) || f.email || '').trim().toLowerCase(); if (m) seen.add(m); });
   return [...seen];
 }
-async function copyMails() {
+async function copyMails(key = 'wants_updates') {
+  const offers = key === 'wants_offers';
   const d = A().data; if (!d.emails) { toast('המיילים לא נטענו. רעננו את הדף ונסו שוב'); return; }
-  const list = updateMails(d); if (!list.length) { toast('אין עדיין משפחות שביקשו עדכונים'); return; }
+  const list = updateMails(d, key); if (!list.length) { toast(offers ? 'אין עדיין משפחות שהסכימו להצעות מסחריות' : 'אין עדיין משפחות שביקשו עדכונים'); return; }
   try { await navigator.clipboard.writeText(list.join(', ')); } catch (e) { toast('לא הצלחנו להעתיק'); return; }
   toast(list.length === 1 ? 'מייל אחד הועתק. הדביקו בשדה "עותק מוסתר"' : `${list.length} מיילים הועתקו. הדביקו בשדה "עותק מוסתר"`);
-  api.logAction('העתקת מיילים לעדכונים', String(list.length)).catch(() => { });
+  api.logAction(offers ? 'העתקת מיילים להצעות מסחריות' : 'העתקת מיילים לעדכונים', String(list.length)).catch(() => { });
 }
 function admFamilies(d) {
   const nq = norm(A().famQ);
   const list = d.families.filter(f => !nq || norm(f.last_name + f.first_name + f.street + f.m1 + f.home + famMail(d, f)).includes(nq));
-  return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>כל המשפחות (${d.families.length})</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-act="fam-new">${ic('plus')}הוספת משפחה</button><button type="button" class="btn sm" data-act="copy-mails">העתקת מיילים לעדכונים (${updateMails(d).length})</button><button type="button" class="btn sm" data-act="exp-fams">ייצוא לאקסל</button></div></div>
-  <p class="small muted" style="margin:0">ההעתקה כוללת רק משפחות מאושרות שביקשו לקבל עדכונים. הדביקו בשדה "עותק מוסתר", כדי שמשפחות לא יראו כתובות של אחרות.</p>
+  return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>כל המשפחות (${d.families.length})</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-act="fam-new">${ic('plus')}הוספת משפחה</button><button type="button" class="btn sm" data-act="copy-mails">העתקת מיילים לעדכונים (${updateMails(d).length})</button><button type="button" class="btn sm" data-act="copy-offers">העתקת מיילים להצעות מסחריות (${updateMails(d, 'wants_offers').length})</button><button type="button" class="btn sm" data-act="exp-fams">ייצוא לאקסל</button></div></div>
+  <p class="small muted" style="margin:0">כל רשימה כוללת רק משפחות מאושרות שהסכימו לסוג ההודעה הזה. פרסומת שולחים רק לרשימת ההצעות המסחריות. הדביקו בשדה "עותק מוסתר", כדי שמשפחות לא יראו כתובות של אחרות.</p>
   <div class="search"><label class="sr" for="adm-fq">חיפוש משפחה</label>${ic('search')}<input id="adm-fq" type="search" placeholder="שם, רחוב, טלפון או מייל" value="${esc(A().famQ)}" autocomplete="off"></div>
   <div class="tbl">${list.slice(0, 300).map(f => `<div class="trow"><div><b>${esc(f.last_name)}, ${esc(f.first_name)}</b><div class="small muted">${famLine(f) || '—'}${f.owner_id ? '' : ' · נוסף על ידי מנהל'}</div>${mailLine(d, f)}</div>${stChip(f.status)}<div class="tacts"><button type="button" class="btn sm" data-fedit="${f.id}">עריכה</button>${delBtn('families:' + f.id)}</div></div>`).join('') || `<p class="muted">לא נמצאו משפחות.</p>`}${list.length > 300 ? `<p class="small muted">מוצגות 300 הראשונות. אפשר לחפש כדי לצמצם.</p>` : ''}</div></section>`;
 }
@@ -871,8 +879,8 @@ function downloadCSV(name, head, rows) {
 const VIS_HE = { p: 'כולם', m: 'רשומים', h: 'לא מוצג' };
 function exportFams() {
   const d = A().data;
-  downloadCSV('משפחות', ['שם משפחה', 'שם פרטי', 'רחוב', 'מספר', 'טלפון בית', 'פלאפון 1', 'שם 1', 'פלאפון 2', 'שם 2', 'פקס', 'מייל להצגה', 'מייל כניסה', 'מסכימים לעדכונים', 'סטטוס', 'בהדפסה', 'כתובת מוצגת ל', 'טלפונים מוצגים ל', 'נרשמו', 'הסכמה'],
-    d.families.map(f => [f.last_name, f.first_name, f.street, f.house_num, f.home, f.m1, f.m1_name, f.m2, f.m2_name, f.fax, f.email, famMail(d, f), f.wants_updates ? 'כן' : 'לא', LOG_S[f.status] || f.status, f.in_print ? 'כן' : 'לא', VIS_HE[(f.vis || {}).addr], VIS_HE[(f.vis || {}).m1], fmtDate(f.created_at), fmtDate(f.consent_at)]));
+  downloadCSV('משפחות', ['שם משפחה', 'שם פרטי', 'רחוב', 'מספר', 'טלפון בית', 'פלאפון 1', 'שם 1', 'פלאפון 2', 'שם 2', 'פקס', 'מייל להצגה', 'מייל כניסה', 'מסכימים לעדכונים', 'מסכימים להצעות מסחריות', 'סטטוס', 'בהדפסה', 'כתובת מוצגת ל', 'טלפונים מוצגים ל', 'נרשמו', 'הסכמה'],
+    d.families.map(f => [f.last_name, f.first_name, f.street, f.house_num, f.home, f.m1, f.m1_name, f.m2, f.m2_name, f.fax, f.email, famMail(d, f), f.wants_updates ? 'כן' : 'לא', f.wants_offers ? 'כן' : 'לא', LOG_S[f.status] || f.status, f.in_print ? 'כן' : 'לא', VIS_HE[(f.vis || {}).addr], VIS_HE[(f.vis || {}).m1], fmtDate(f.created_at), fmtDate(f.consent_at)]));
 }
 function exportBiz() {
   downloadCSV('עסקים', ['שם', 'תחום', 'סוג מקצוע', 'אזור שירות', 'חירום', 'תיאור', 'כתובת', 'טלפון', 'אתר', 'מסלול', 'מקודם', 'סטטוס', 'שולם עד', 'נרשם'],
@@ -965,6 +973,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'r-print-phone') S.reg.printPhone = t.checked;
   if (t.id === 'agree') { S.reg.agree = t.checked; const b = document.querySelector('[data-act="submit-reg"]'); if (b) b.disabled = !t.checked; }
   if (t.id === 'updates') S.reg.updates = t.checked;
+  if (t.id === 'offers') S.reg.offers = t.checked;
   if (t.name === 'plan') { S.biz2.plan = t.value; }
   if (t.dataset.bbind === 'cat') { S.biz2.cat = t.value; render(); renderBpv(); }
   if (t.id === 'b-emergency') { S.biz2.emergency = t.checked; renderBpv(); }
@@ -973,6 +982,11 @@ document.addEventListener('change', async e => {
     const f = t.files[0]; S.biz2.errors = {};
     if (f && !imgOk(f)) { S.biz2.logo = null; S.biz2.logoUrl = ''; S.biz2.errors = { logo: 'הקובץ צריך להיות JPG, PNG או WebP, עד 500KB' }; render(); focusErr(); return; }
     S.biz2.logo = f || null; if (S.biz2.logoUrl) URL.revokeObjectURL(S.biz2.logoUrl); S.biz2.logoUrl = f ? URL.createObjectURL(f) : ''; render();
+  }
+  if (t.dataset.memail && S.my.family) {
+    const on = t.checked; t.disabled = true;
+    try { S.my.family = await api.saveFamily({ id: S.my.family.id, [t.dataset.memail]: on }); toast('נשמר'); } catch (er) { t.checked = !on; fail(er); }
+    t.disabled = false; return;
   }
   if (t.dataset.mevis && S.my.family) {
     const vis = Object.assign({}, S.my.family.vis, { [t.dataset.mevis]: t.value });
@@ -1093,6 +1107,7 @@ document.addEventListener('click', async e => {
     case 'fam-save': saveFamSheet(); return;
     case 'exp-fams': exportFams(); return;
     case 'copy-mails': copyMails(); return;
+    case 'copy-offers': copyMails('wants_offers'); return;
     case 'exp-biz': exportBiz(); return;
     case 'exp-orders': exportOrders(); return;
     case 'save-settings': { const data = JSON.parse(JSON.stringify(a.setForm)); adminDo(() => api.saveSettings(data), 'ההגדרות נשמרו').then(() => { S.settings = data; startTimers(); }); return; }
