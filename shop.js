@@ -34,6 +34,8 @@
   window.shopOn = on; window.shopItem = item; window.shopOpen = isOpen; window.shopNis = nis; window.SHOP_TERMS = TERMS_VERSION;
   window.shopPrice = k => { const i = item(k); return i.price && isOpen() ? `<b class="amt">${nis(i.price)}</b> ${per(i.months)}` : 'המחיר יימסר בהמשך'; };
 
+  // מנוי נמכר רק לתושב רשום ומאושר. השרת בודק זאת שוב
+  const resident = () => ['member', 'paid'].includes(S.me.kind) || !!S.me.adminUser;
   const draft = () => isOpen() || !preview() ? '' : `<div class="note wait" style="margin-bottom:24px">${ic('eye')}<div><b>טיוטה. רק מנהלים רואים את העמוד הזה.</b><br>${sellerMissing().length ? 'הפרטים שחסרים מסומנים. ממלאים אותם בניהול, בלשונית "הגדרות".' : expired() ? 'תוקף המחירים עבר. מעדכנים אותו בניהול, בלשונית "הגדרות".' : 'כל פרטי המוכר מלאים. פותחים את המכירה בניהול, בלשונית "הגדרות".'}</div></div>`;
   const closed = title => `<div class="wrap page" style="max-width:720px"><div class="card"><h1>${title}</h1><div class="note wait">${ic('clock')}<div><b>המחירים יפורסמו כאן בקרוב.</b></div></div><div><a class="btn" href="#home">לעמוד הבית</a></div></div></div>`;
   const vatLine = () => ({ incl: 'המחירים סופיים וכוללים מע"מ.', none: 'המחירים סופיים. לא נוסף עליהם מע"מ.' })[sh().vat] || miss('האם המחיר כולל מע"מ');
@@ -49,7 +51,7 @@
     const cta = (k, href, label) => on(k) || !isOpen() ? `<a class="btn primary block" href="${href}">${label}</a>` : '';
     const cards = [
       visible('sub') ? `<section class="card pcard"><h2>מנוי לחיפוש לפי רחוב</h2><p class="muted">לתושבים שרוצים למצוא שכנים לפי כתובת.</p>${priceBig('sub')}
-        <ul class="benefits">${li('road', 'חיפוש וסינון משפחות לפי רחוב')}${li('users', 'עד 300 משפחות ביום עם פרטים מלאים, לפי מה שכל משפחה בחרה להציג')}${li('clock', `הפעלה: ${val(item('sub').supply, 'תוך כמה זמן מפעילים')}`)}${li('check', 'תשלום אחד, בלי חידוש אוטומטי')}</ul>${cta('sub', '#buy-sub', 'לרכישת מנוי')}</section>` : '',
+        <ul class="benefits">${li('home', 'למשפחות שנרשמו ואושרו באלפון')}${li('road', 'חיפוש וסינון משפחות לפי רחוב')}${li('users', 'עד 300 משפחות ביום עם פרטים מלאים, לפי מה שכל משפחה בחרה להציג')}${li('clock', `הפעלה: ${val(item('sub').supply, 'תוך כמה זמן מפעילים')}`)}${li('check', 'תשלום אחד, בלי חידוש אוטומטי')}</ul>${cta('sub', '#buy-sub', 'לרכישת מנוי')}</section>` : '',
       visible('biz') || visible('promo') ? `<section class="card pcard"><h2>רישום עסק</h2><p class="muted">לעסקים שרוצים שתושבי רכסים ימצאו אותם.</p>${visible('biz') ? priceBig('biz', 'כרטיס רגיל') : ''}${visible('promo') ? priceBig('promo', 'נראות מוגברת') : ''}
         <ul class="benefits">${li('store', 'כרטיס רגיל: שם, תחום, תיאור, טלפון וכתובת')}${li('star', 'נראות מוגברת: גם כרטיס מודגש, לוגו ומיקום בולט')}${li('clock', `עלייה לאתר: ${val(item('biz').supply, 'תוך כמה זמן מעלים')}, אחרי אישור מנהל`)}${li('check', 'תשלום אחד, בלי חידוש אוטומטי')}</ul>${cta(on('biz') ? 'biz' : 'promo', '#business', 'לרישום העסק')}</section>` : '',
       visible('print') ? `<section class="card pcard"><h2>אלפון מודפס</h2><p class="muted">למי שרוצה את האלפון ליד הטלפון בבית.</p>${priceBig('print')}
@@ -72,7 +74,8 @@
       <p style="margin:0">בדף התשלום כדאי למלא את המייל <bdi>${esc(S.me.email)}</bdi>, כדי שנזהה את התשלום. אחרי שנאשר אותו, המנוי יופעל ויגיע אליכם מייל עם פרטי העסקה.</p>
       <div class="actions"><a class="btn" href="#home">לעמוד הבית</a><a class="btn primary" href="${esc(i.link)}" target="_blank" rel="noopener">${ic('lock')}מעבר לתשלום מאובטח</a></div></div></div>`;
     const head = `<div class="page-head"><h1>רכישת מנוי</h1><p class="muted" style="margin:0">חיפוש משפחות לפי רחוב, ${per(i.months)}.</p></div>`;
-    if (!S.me.real) return `<div class="wrap page">${head}${draft()}${loginBox('קודם נכנסים עם המייל', 'המנוי יופעל לחשבון של המייל הזה.')}</div>`;
+    if (!S.me.real) return `<div class="wrap page">${head}${draft()}${loginBox('קודם נכנסים עם המייל', 'המנוי מיועד לתושבים רשומים. נכנסים עם המייל שאיתו נרשמה המשפחה.')}</div>`;
+    if (!resident()) return `<div class="wrap page" style="max-width:760px">${head}${draft()}<section class="card"><div class="note wait">${ic('lock')}<div><b>המנוי מיועד לתושבים רשומים.</b><br>אפשר לקנות אותו אחרי שהמשפחה שלכם נרשמה ואושרה באלפון. ההרשמה בחינם.</div></div><div class="actions"><a class="btn" href="#prices">חזרה למחירים</a><a class="btn primary" href="#me">למצב ההרשמה שלי</a></div></section></div>`;
     const e = B.errors;
     return `<div class="wrap page" style="max-width:760px">${head}${draft()}
       ${S.me.subUntil ? `<div class="note ok" style="margin-bottom:24px">${ic('check')}<div>יש לכם מנוי עד ${esc(fmtDate(S.me.subUntil))}. רכישה נוספת תאריך אותו.</div></div>` : ''}
@@ -92,7 +95,7 @@
     try { await api.shopOrder({ kind: 'sub', name: B.name.trim(), phone: B.phone.trim(), terms_version: TERMS_VERSION }); B.done = true; } catch (e) { fail(e); }
     B.busy = false; render(true); window.scrollTo({ top: 0 });
   }
-  window.shopSubCard = () => on('sub') ? `<section class="card"><h2>חיפוש לפי רחוב</h2><p class="muted" style="margin:0">מנויים יכולים לחפש באלפון גם לפי רחוב. ${nis(item('sub').price)} ${per(item('sub').months)}.</p><div><a class="btn" href="#buy-sub">לרכישת מנוי</a></div></section>` : '';
+  window.shopSubCard = () => on('sub') && resident() ? `<section class="card"><h2>חיפוש לפי רחוב</h2><p class="muted" style="margin:0">מנויים יכולים לחפש באלפון גם לפי רחוב. ${nis(item('sub').price)} ${per(item('sub').months)}.</p><div><a class="btn" href="#buy-sub">לרכישת מנוי</a></div></section>` : '';
 
   /* ---------- תנאי רכישה וביטול ---------- */
   const waysHtml = () => { const s = sh(); return `<ul>
@@ -107,7 +110,7 @@
     return `<div class="wrap page" style="max-width:760px"><div class="page-head"><h1>תנאי רכישה וביטול</h1></div>${draft()}<div class="card policy">
       <b>מי המוכר</b>${sellerHtml()}
       <b>מה אפשר לקנות</b><ul>
-        <li>מנוי לחיפוש לפי רחוב: ${per(item('sub').months)}. הפעלה: ${val(item('sub').supply, 'תוך כמה זמן מפעילים')}.</li>
+        <li>מנוי לחיפוש לפי רחוב: ${per(item('sub').months)}. נמכר רק לתושבים שהמשפחה שלהם רשומה ומאושרת באלפון. הפעלה: ${val(item('sub').supply, 'תוך כמה זמן מפעילים')}.</li>
         <li>רישום עסק, רגיל או בנראות מוגברת: ${per(item('biz').months)}. עלייה לאתר: ${val(item('biz').supply, 'תוך כמה זמן מעלים')}. עסק עולה רק אחרי אישור מנהל. אם לא נאשר אותו, נחזיר את כל התשלום.</li>
         <li>אלפון מודפס: עותק לשימוש אישי, במשלוח לכתובת שמסרתם. ${val(item('print').supply, 'מתי שולחים')}</li></ul>
       <b>מחיר ותשלום</b><p>המחירים מופיעים בעמוד <a href="#prices">המחירים</a>. ${vatLine()} ${validLine()} משלמים פעם אחת בכרטיס אשראי, בדף מאובטח של חברת התשלומים. פרטי האשראי לא נשמרים באלפון.</p>

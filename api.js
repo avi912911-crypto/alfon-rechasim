@@ -27,6 +27,7 @@
     const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
     if (/rate_limited/.test(m)) return 'יותר מדי חיפושים בזמן קצר. נסו שוב בעוד כמה דקות.';
     if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה בקשות היום. אפשר לנסות שוב מחר.';
+    if (/residents_only/.test(m)) return 'המנוי מיועד למשפחות שאושרו באלפון.';
     if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
     if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
     if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
