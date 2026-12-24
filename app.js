@@ -444,7 +444,7 @@ function vRegister() {
     if (S.me.real && S.my.loaded && S.my.family && !r.editId) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1>המשפחה שלכם כבר רשומה</h1><p class="muted" style="margin:0">אפשר לעדכן את הפרטים או לבחור מחדש מה מוצג, מהאזור האישי.</p><div class="actions" style="justify-content:flex-start"><a class="btn primary" href="#me">לאזור שלי</a></div></div></div>`;
     const sample = { last: 'כהן', first: 'יעקב', street: 'הזית', num: '12', m1: '052-0000000', m1n: 'יעקב' };
     return `<div class="wrap page"><div class="intro"><div><h1>גם המשפחה שלכם באלפון?</h1><p class="lead">מוסיפים את הפרטים פעם אחת, ובוחרים בדיוק מה השכנים יוכלו לראות.</p>
-    <ul class="benefits"><li>${ic('check')}<span>בלי סיסמה. נכנסים עם קוד שנשלח למייל${CFG.googleLogin || !api.live ? ', או עם חשבון גוגל' : ''}.</span></li><li>${ic('check')}<span>לכל פרט בוחרים מי רואה אותו: כולם, רק רשומים, או אף אחד.</span></li><li>${ic('check')}<span>הכתובת נבחרת מרשימת הרחובות הרשמית, ואם הרחוב חסר מקלידים אותו.</span></li><li>${ic('check')}<span>אפשר לשנות או למחוק בכל רגע מהאזור האישי.</span></li></ul>
+    <ul class="benefits"><li>${ic('check')}<span>בלי סיסמה. נכנסים עם קוד שנשלח למייל${CFG.googleLogin || !api.live ? ', או עם חשבון גוגל' : ''}.</span></li><li>${ic('check')}<span>לכל פרט בוחרים מי רואה אותו: כולם, רק רשומים, או אף אחד.</span></li><li>${ic('check')}<span>הכתובת נבחרת מרשימת הרחובות הרשמית, ואם הרחוב חסר מקלידים אותו.</span></li><li>${ic('check')}<span>אפשר לשנות פרטים או לבקש מחיקה בכל רגע מהאזור האישי.</span></li></ul>
     <button type="button" class="btn primary" data-act="reg-start">מתחילים בהרשמה</button></div>
     <div class="list" aria-hidden="true" inert>${famRec(sample, '', { preview: true, as: 'member' })}</div></div></div>`;
   }
@@ -495,7 +495,8 @@ function validateReg() {
   if (!r.first.trim()) er.first = 'צריך למלא שם פרטי';
   if (!r.street.trim()) er.street = 'צריך לבחור רחוב';
   else if (!r.manualStreet && S.streets.src === 'official' && !S.streets.list.includes(r.street.trim())) er.street = 'הרחוב לא נמצא ברשימה הרשמית. אפשר לבחור מהרשימה או ללחוץ "הקלדה ידנית"';
-  if (![r.home, r.m1, r.m2].some(x => dig(x).length >= 9)) er.phones = 'צריך למלא לפחות טלפון אחד מלא: בית או פלאפון';
+  const mf = S.my.family, noPhones = r.editId && mf && !['home', 'm1', 'm2'].some(k => mf[k] && !delP(mf, k)); // מי שמחק את כל המספרים יכול לערוך בלי מספר
+  if (!noPhones && ![r.home, r.m1, r.m2].some(x => dig(x).length >= 9)) er.phones = 'צריך למלא לפחות טלפון אחד מלא: בית או פלאפון';
   ['home', 'm1', 'm2', 'fax'].forEach(k => { if (r[k] && dig(r[k]).length < 9) er[k] = 'המספר לא מלא'; });
   if (r.m2 && !r.m2n.trim()) er.m2n = 'למי שייך פלאפון 2?';
   if (r.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email.trim())) er.email = 'כתובת המייל לא תקינה';
@@ -510,13 +511,14 @@ async function submitReg() {
     const before = S.my.family;
     const saved = await api.saveFamily(row);
     r.pendingAgain = !!(r.editId && before && before.status === 'approved' && saved.status === 'pending');
+    if (before && (saved.del_fields || []).length > (before.del_fields || []).length) toast('מחיקת המספר נשלחה לאישור מנהל');
     S.my.family = saved; S.my.loaded = true; r.done = true;
   } catch (e) { fail(e); }
   r.busy = false; render(true); window.scrollTo({ top: 0 });
 }
 function startEdit() {
   const f = S.my.family; if (!f) return;
-  S.reg = Object.assign(EMPTY_REG(), { step: 1, editId: f.id, last: f.last_name, first: f.first_name, street: f.street, manualStreet: !!f.street && !S.streets.list.includes(f.street), num: f.house_num, home: f.home, m1: f.m1, m1n: f.m1_name, m2: f.m2, m2n: f.m2_name, fax: f.fax, email: f.email, vis: Object.assign({ addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, f.vis), print: f.in_print, printPhone: f.print_phones, updates: f.wants_updates, agree: true });
+  S.reg = Object.assign(EMPTY_REG(), { step: 1, editId: f.id, last: f.last_name, first: f.first_name, street: f.street, manualStreet: !!f.street && !S.streets.list.includes(f.street), num: f.house_num, home: delP(f, 'home') ? '' : f.home, m1: delP(f, 'm1') ? '' : f.m1, m1n: delP(f, 'm1') ? '' : f.m1_name, m2: delP(f, 'm2') ? '' : f.m2, m2n: delP(f, 'm2') ? '' : f.m2_name, fax: delP(f, 'fax') ? '' : f.fax, email: f.email, vis: Object.assign({ addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, f.vis), print: f.in_print, printPhone: f.print_phones, updates: f.wants_updates, agree: true });
   go('register');
 }
 
@@ -534,9 +536,25 @@ function acctType() {
   const [cls, icon, t] = me.adminUser ? ['ok', 'shield', 'מנהל']
     : me.kind === 'paid' ? ['ok', 'star', 'מנוי' + (me.subUntil ? ` עד ${fmtDate(me.subUntil)}` : '')]
     : me.kind === 'member' ? ['ok', 'check', 'תושב רשום']
+    : f && f.del_at ? ['wait', 'clock', 'מבקר, המשפחה ממתינה למחיקה']
     : f && f.status === 'pending' ? ['wait', 'clock', 'ממתין לאישור כתושב רשום']
     : ['wait', 'user', 'מבקר, עוד לא תושב רשום'];
   return `<p style="margin:8px 0 0">סוג החשבון: <span class="status ${cls}">${ic(icon)}${esc(t)}</span></p>`;
+}
+// שלב 13: מחיקת מספרים או משפחה עוברת לאישור מנהל. עד האישור הפרטים מוסתרים
+const PHONES = [['home', 'טלפון בית'], ['m1', 'פלאפון 1'], ['m2', 'פלאפון 2'], ['fax', 'פקס']];
+const delP = (f, k) => !!f && (f.del_fields || []).includes(k);
+function numbersCard(f) {
+  if (f.del_at) return '';
+  const wait = PHONES.filter(([k]) => delP(f, k)), left = PHONES.filter(([k]) => f[k] && !delP(f, k)), pick = S.my.pick || {};
+  if (!wait.length && !left.length) return '';
+  return `<section class="card" aria-labelledby="me-num-t"><h2 id="me-num-t">מחיקת מספרי טלפון</h2>
+    ${wait.length ? `<div class="note wait">${ic('clock')}<div><b>ממתינים למחיקה: ${wait.map(x => x[1]).join(', ')}.</b><br>המספרים כבר לא מוצגים באלפון. אחרי אישור מנהל הם יימחקו, ותקבלו על זה מייל.</div></div><div><button type="button" class="btn" data-act="del-num-cancel">ביטול הבקשה</button></div>` : ''}
+    ${left.length ? `<p class="muted" style="margin:0">מסמנים מה למחוק. המספרים יוסתרו מיד, ויימחקו אחרי אישור מנהל.</p>${left.map(([k, l]) => `<label class="check"><input type="checkbox" id="del-${k}" data-delpick="${k}" ${pick[k] ? 'checked' : ''}><span>${l}: <bdi dir="ltr">${esc(f[k])}</bdi></span></label>`).join('')}<div><button type="button" class="btn" data-act="del-num">שליחת בקשת מחיקה</button></div>` : ''}</section>`;
+}
+async function delSave(patch, msg) {
+  try { S.my.family = await api.saveFamily(Object.assign({ id: S.my.family.id }, patch)); S.my.pick = {}; S.my.confirmDelete = false; await refreshMe(); toast(msg); } catch (er) { fail(er); }
+  render(true);
 }
 function vMe() {
   if (!S.me.real) return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">כאן מעדכנים את פרטי המשפחה, בוחרים מה מוצג, או מוחקים את הרשומה.</p></div>${loginBox('כניסה לאזור האישי', 'עם המייל שאיתו נרשמתם.')}</div>`;
@@ -548,18 +566,19 @@ function vMe() {
     : shopSubCard();
   const f = m.family;
   if (!f) return `<div class="wrap page" style="max-width:720px"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p>${acctType()}</div><div style="display:grid;gap:24px"><section class="card"><h2>המשפחה שלכם עוד לא באלפון</h2><p class="muted" style="margin:0">ההרשמה לוקחת כמה דקות, ואתם בוחרים מה מוצג.</p><div><a class="btn primary" href="#register">הרשמת המשפחה</a></div></section>${window.meExtras ? window.meExtras() : ''}${sub}<div>${out}</div></div></div>`;
-  const st = STATUS_HE[f.status] || STATUS_HE.pending;
+  const st = f.del_at ? ['wait', 'clock', 'ממתין למחיקה'] : STATUS_HE[f.status] || STATUS_HE.pending;
   const v = Object.assign({ addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, f.vis);
   return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p>${acctType()}</div>
   <div class="mine"><div style="display:grid;gap:24px;min-width:0">
     <section class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>כרטיס המשפחה שלי</h2><span class="status ${st[0]}">${ic(st[1])}${st[2]}</span></div>
       <dl class="kv"><dt>שם</dt><dd>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</dd><dt>כתובת</dt><dd>${esc(`${f.street} ${f.house_num}`.trim() || '—')}</dd><dt>טלפון בית</dt><dd>${esc(f.home || '—')}</dd><dt>פלאפון 1</dt><dd>${f.m1 ? esc(f.m1) + (f.m1_name ? ' · ' + esc(f.m1_name) : '') : '—'}</dd><dt>פלאפון 2</dt><dd>${f.m2 ? esc(f.m2) + (f.m2_name ? ' · ' + esc(f.m2_name) : '') : '—'}</dd><dt>פקס</dt><dd>${esc(f.fax || '—')}</dd><dt>מייל</dt><dd>${esc(f.email || '—')}</dd><dt>אלפון מודפס</dt><dd>${f.in_print ? (f.print_phones ? 'כלולים, כולל טלפונים' : 'כלולים, בלי טלפונים') : 'לא כלולים'}</dd></dl>
       <div><button type="button" class="btn" data-act="edit">עריכת פרטים</button></div></section>
-    <section class="card"><h2>מי רואה מה</h2>${FIELDS.map(([k, l]) => `<div class="f"><label for="me-${k}">${l}</label><select id="me-${k}" data-mevis="${k}"><option value="p" ${v[k] === 'p' ? 'selected' : ''}>כולם</option><option value="m" ${v[k] === 'm' ? 'selected' : ''}>רק תושבים רשומים ומאושרים</option><option value="h" ${v[k] === 'h' ? 'selected' : ''}>לא להציג</option></select></div>`).join('')}<span class="small muted">שינוי נשמר מיד.</span></section>
+    <section class="card"><h2>מי רואה מה</h2>${FIELDS.map(([k, l]) => `<div class="f"><label for="me-${k}">${l}</label><select id="me-${k}" data-mevis="${k}" ${delP(f, k) ? 'disabled' : ''}><option value="p" ${v[k] === 'p' ? 'selected' : ''}>כולם</option><option value="m" ${v[k] === 'm' ? 'selected' : ''}>רק תושבים רשומים ומאושרים</option><option value="h" ${v[k] === 'h' ? 'selected' : ''}>לא להציג</option></select></div>`).join('')}<span class="small muted">שינוי נשמר מיד.</span></section>
     <section class="card"><h2>הודעות במייל</h2><label class="check"><input type="checkbox" id="me-updates" data-memail="wants_updates" ${f.wants_updates ? 'checked' : ''}><span>עדכונים קהילתיים</span></label><label class="check"><input type="checkbox" id="me-offers" data-memail="wants_offers" ${f.wants_offers ? 'checked' : ''}><span>הצעות מסחריות מאלפון</span></label><span class="small muted">לא חובה. שינוי נשמר מיד.</span></section>
     ${window.meExtras ? window.meExtras() : ''}
     ${sub}
-    <section class="card"><h2>הסרה מהאלפון</h2>${m.confirmDelete ? `<div class="note wait">${ic('alert')}<div><b>למחוק את הרשומה לצמיתות?</b> היא תוסר מהאלפון מיד, ואי אפשר לשחזר אותה. עותקים מודפסים שכבר נשלחו לא ישתנו.</div></div><div class="actions" style="justify-content:flex-start"><button type="button" class="btn danger" data-act="do-delete">כן, למחוק</button><button type="button" class="btn" data-act="cancel-delete">ביטול</button></div>` : `<p class="muted" style="margin:0">אפשר להסיר את המשפחה מהאלפון בכל רגע.</p><div><button type="button" class="btn danger" data-act="ask-delete">הסרת הרשומה</button></div>`}</section>
+    ${numbersCard(f)}
+    <section class="card"><h2>הסרה מהאלפון</h2>${f.del_at ? `<div class="note wait">${ic('clock')}<div><b>הבקשה למחיקת המשפחה ממתינה לאישור מנהל.</b><br>אתם כבר לא מופיעים באלפון. אחרי האישור כל הפרטים יימחקו, ותקבלו על זה מייל אל <bdi>${esc(S.me.email)}</bdi>.</div></div><div><button type="button" class="btn" data-act="undo-delete">ביטול הבקשה וחזרה לאלפון</button></div>` : m.confirmDelete ? `<div class="note wait">${ic('alert')}<div><b>לשלוח בקשה למחיקת המשפחה?</b> אתם תוסתרו מהאלפון מיד. אחרי אישור מנהל כל הפרטים יימחקו, ואי אפשר יהיה לשחזר אותם. עותקים מודפסים שכבר נשלחו לא ישתנו.</div></div><div class="actions" style="justify-content:flex-start"><button type="button" class="btn danger" data-act="do-delete">כן, לשלוח בקשה</button><button type="button" class="btn" data-act="cancel-delete">ביטול</button></div>` : `<p class="muted" style="margin:0">אפשר לבקש להסיר את המשפחה בכל רגע. הבקשה עוברת לאישור מנהל.</p><div><button type="button" class="btn danger" data-act="ask-delete">בקשה להסרת המשפחה</button></div>`}</section>
     <div>${out} <a class="btn ghost sm" href="#privacy">מדיניות הפרטיות</a> <a class="btn ghost sm" href="#accessibility">הצהרת נגישות</a></div>
   </div>
   <aside class="pv-col" style="position:static"><span class="cap">כך רואים אתכם</span><div class="seg" role="group" aria-label="כך רואה" style="justify-self:start">${[['human', 'מבקר'], ['member', 'תושב רשום']].map(([k, l]) => `<button type="button" data-pvas="${k}" aria-pressed="${S.pvAs === k}">${l}</button>`).join('')}</div><div class="list">${famRec(api.shortView(f, S.pvAs), '', { preview: true, as: S.pvAs })}</div></aside></div></div>`;
@@ -664,7 +683,7 @@ function policyHtml() {
     <p>כדי למנוע העתקה של האלפון, אנחנו שומרים עד יומיים אילו משפחות הוצגו לכל משתמש. המידע משמש רק לחישוב המכסה היומית. אם משתמש הגיע למכסה, נשמר רישום על כך עד 30 יום.</p>
     ${shopPolicy()}
     <b>זכויותיך ובקשות הסרה או מחיקה</b>
-    <p>אפשר לעיין, לעדכן ולמחוק את הפרטים בכל עת ב"אזור שלי". לבירור לגבי המידע שנמסר, לבקשת עדכון, להסרה מרשימת התפוצה או למחיקה מהאלפון, ניתן לפנות אלינו בכל עת בדוא"ל: <a href="mailto:${mail}"><bdi dir="ltr">${mail}</bdi></a></p>
+    <p>אפשר לעיין בפרטים, לעדכן אותם ולבקש למחוק אותם בכל עת ב"אזור שלי". מרגע הבקשה הפרטים שביקשתם למחוק לא מוצגים באלפון. הם נמחקים אחרי אישור מנהל, ואז נשלח אליכם מייל. לבירור לגבי המידע שנמסר, לבקשת עדכון, להסרה מרשימת התפוצה או למחיקה מהאלפון, ניתן לפנות אלינו בכל עת בדוא"ל: <a href="mailto:${mail}"><bdi dir="ltr">${mail}</bdi></a></p>
     <p class="small muted">עודכן ב-23.12.2026</p>`;
 }
 function vPrivacy() { return `<div class="wrap page" style="max-width:760px"><div class="page-head"><h1>מדיניות הפרטיות</h1></div><div class="card policy">${policyHtml()}</div></div>`; }
@@ -715,10 +734,10 @@ function vAdmin() {
       <div class="actions"><button type="button" class="btn" data-act="logout">יציאה</button><button type="button" class="btn primary" data-act="mfa-verify" ${a.busy ? 'disabled' : ''}>${a.busy ? 'בודק…' : 'אימות וכניסה'}</button></div></section></div>`;
   }
   const d = a.data || { families: [], businesses: [], orders: [], ads: [], hero: [], subs: [], log: [], admins: [], gmachim: [], synagogues: [], numbers: [] };
-  const pendF = d.families.filter(f => f.status === 'pending'), pendB = d.businesses.filter(b => b.status === 'pending');
+  const pendF = d.families.filter(f => f.status === 'pending' && !f.del_at), pendB = d.businesses.filter(b => b.status === 'pending');
   const newOrders = d.orders.filter(o => o.status === 'new').length;
   const X = window.ADM_X || { tabs: () => [], bodies: {}, pending: () => 0 };
-  const pendX = X.pending(d);
+  const pendX = X.pending(d) + delReqs(d).length;
   const tabs = [['requests', 'בקשות' + (pendF.length + pendB.length + pendX ? ` (${pendF.length + pendB.length + pendX})` : '')], ['families', 'משפחות'], ['businesses', 'עסקים'], ...X.tabs(d), ['orders', 'אלפון מודפס'], ['ads', 'פרסום ותמונות'], ['settings', 'הגדרות'], ['log', 'יומן']];
   const kpis = `<div class="kpis"><div class="kpi"><div class="v">${d.families.filter(f => f.status === 'approved').length}</div><div class="k">משפחות באלפון</div></div><div class="kpi"><div class="v">${d.businesses.filter(b => b.status === 'approved').length}</div><div class="k">עסקים פעילים</div></div><div class="kpi ${pendF.length + pendB.length + pendX ? 'attn' : ''}"><div class="v">${pendF.length + pendB.length + pendX}</div><div class="k">ממתינים לאישור</div></div><div class="kpi ${newOrders ? 'attn' : ''}"><div class="v">${newOrders}</div><div class="k">הזמנות חדשות</div></div></div>`;
   const body = Object.assign({ requests: admRequests, families: admFamilies, businesses: admBusinesses, orders: admOrders, ads: admAds, settings: admSettings, log: admLog }, X.bodies)[a.tab](d, pendF, pendB);
@@ -730,8 +749,15 @@ function vAdmin() {
 const stChip = s => ({ pending: `<span class="status wait">${ic('clock')}ממתין</span>`, approved: `<span class="status ok">${ic('check')}מאושר</span>`, rejected: `<span class="status bad">${ic('x')}נדחה</span>`, paused: `<span class="status wait">${ic('clock')}מושהה</span>`, new: `<span class="status wait">${ic('clock')}חדשה</span>`, paid: `<span class="status ok">${ic('check')}שולמה</span>`, sent: `<span class="status ok">${ic('truck')}נשלחה</span>`, cancelled: `<span class="status bad">${ic('x')}בוטלה</span>` }[s] || '');
 const famLine = f => [`${f.street} ${f.house_num}`.trim(), f.m1 || f.home].filter(Boolean).map(esc).join(' · ');
 const delBtn = (key, label = 'מחיקה') => A().confirm === key ? `<button type="button" class="btn danger sm" data-del="${esc(key)}">לחצו שוב למחיקה</button>` : `<button type="button" class="btn sm" data-askdel="${esc(key)}">${label}</button>`;
+const delReqs = d => d.families.filter(f => f.del_at || (f.del_fields || []).length);
+const delCard = (d, f) => {
+  const all = !!f.del_at, key = 'fdel:' + f.id, nums = PHONES.filter(([k]) => delP(f, k));
+  return `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status bad">${ic('x')}${all ? 'בקשה למחיקת המשפחה' : 'בקשה למחיקת מספרים'}</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.del_at || f.updated_at))}</div>${mailLine(d, f)}
+    <div class="small">${all ? 'כל פרטי המשפחה יימחקו ואי אפשר יהיה לשחזר אותם.' : 'למחיקה: ' + nums.map(([k, l]) => `${l} <bdi dir="ltr">${esc(f[k])}</bdi>`).join(', ')} הפרטים כבר מוסתרים מהאלפון. אחרי האישור יישלח מייל למשפחה.</div>
+    <div>${A().confirm === key ? `<button type="button" class="btn danger sm" data-fdel="${f.id}">לחצו שוב למחיקה</button>` : `<button type="button" class="btn primary sm" data-askdel="${key}">אישור המחיקה</button>`}</div></div>`;
+};
 function admRequests(d, pendF, pendB) {
-  const extra = window.ADM_X ? window.ADM_X.requests(d) : '', top = window.ADM_X && window.ADM_X.requestsTop ? window.ADM_X.requestsTop(d) : '';
+  const extra = delReqs(d).map(f => delCard(d, f)).join('') + (window.ADM_X ? window.ADM_X.requests(d) : ''), top = window.ADM_X && window.ADM_X.requestsTop ? window.ADM_X.requestsTop(d) : '';
   if (!pendF.length && !pendB.length && !extra) return top && d.famreqs.some(r => r.status === 'pending') ? top : top + `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות, עסקים, גמ"חים ובתי כנסת חדשים יופיעו כאן לאישור.</span></div>`;
   return top + `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div>${mailLine(d, f)}<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
   ${pendB.map(b => `<div class="req"><div class="hd"><b>${esc(b.name)}</b><span class="status wait">${ic('clock')}עסק · ${b.plan === 'promoted' ? 'מקודם' : 'בסיסי'}</span></div><div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)}${b.address ? ' · ' + esc(b.address) : ''} · ${esc(fmtTime(b.created_at))}</div><div class="small">${esc(b.descr)}</div><div class="small muted">לפני אישור, ודאו שהתשלום ביופיי התקבל.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button><button type="button" class="btn sm" data-bstatus="rejected" data-id="${b.id}">דחייה</button></div></div>`).join('')}</div>`;
@@ -763,7 +789,7 @@ function admFamilies(d) {
   return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>כל המשפחות (${d.families.length})</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-act="fam-new">${ic('plus')}הוספת משפחה</button><button type="button" class="btn sm" data-act="copy-mails">העתקת מיילים לעדכונים (${updateMails(d).length})</button><button type="button" class="btn sm" data-act="copy-offers">העתקת מיילים להצעות מסחריות (${updateMails(d, 'wants_offers').length})</button><button type="button" class="btn sm" data-act="exp-fams">ייצוא לאקסל</button></div></div>
   <p class="small muted" style="margin:0">כל רשימה כוללת רק משפחות מאושרות שהסכימו לסוג ההודעה הזה. פרסומת שולחים רק לרשימת ההצעות המסחריות. הדביקו בשדה "עותק מוסתר", כדי שמשפחות לא יראו כתובות של אחרות.</p>
   <div class="search"><label class="sr" for="adm-fq">חיפוש משפחה</label>${ic('search')}<input id="adm-fq" type="search" placeholder="שם, רחוב, טלפון או מייל" value="${esc(A().famQ)}" autocomplete="off"></div>
-  <div class="tbl">${list.slice(0, 300).map(f => `<div class="trow"><div><b>${esc(f.last_name)}, ${esc(f.first_name)}</b><div class="small muted">${famLine(f) || '—'}${f.owner_id ? '' : ' · נוסף על ידי מנהל'}</div>${mailLine(d, f)}</div>${stChip(f.status)}<div class="tacts"><button type="button" class="btn sm" data-fedit="${f.id}">עריכה</button>${delBtn('families:' + f.id)}</div></div>`).join('') || `<p class="muted">לא נמצאו משפחות.</p>`}${list.length > 300 ? `<p class="small muted">מוצגות 300 הראשונות. אפשר לחפש כדי לצמצם.</p>` : ''}</div></section>`;
+  <div class="tbl">${list.slice(0, 300).map(f => `<div class="trow"><div><b>${esc(f.last_name)}, ${esc(f.first_name)}</b><div class="small muted">${famLine(f) || '—'}${f.owner_id ? '' : ' · נוסף על ידי מנהל'}</div>${mailLine(d, f)}</div>${f.del_at ? `<span class="status bad">${ic('x')}ביקשו מחיקה</span>` : stChip(f.status)}<div class="tacts"><button type="button" class="btn sm" data-fedit="${f.id}">עריכה</button>${delBtn('families:' + f.id)}</div></div>`).join('') || `<p class="muted">לא נמצאו משפחות.</p>`}${list.length > 300 ? `<p class="small muted">מוצגות 300 הראשונות. אפשר לחפש כדי לצמצם.</p>` : ''}</div></section>`;
 }
 function famSheet() {
   const s = A().sheet; if (!s) return;
@@ -1014,6 +1040,7 @@ document.addEventListener('change', async e => {
     try { S.my.family = await api.saveFamily({ id: S.my.family.id, [t.dataset.memail]: on }); toast('נשמר'); } catch (er) { t.checked = !on; fail(er); }
     t.disabled = false; return;
   }
+  if (t.dataset.delpick) (S.my.pick = S.my.pick || {})[t.dataset.delpick] = t.checked;
   if (t.dataset.mevis && S.my.family) {
     const vis = Object.assign({}, S.my.family.vis, { [t.dataset.mevis]: t.value });
     try { S.my.family = await api.saveFamily({ id: S.my.family.id, vis }); toast('נשמר'); } catch (er) { fail(er); }
@@ -1048,6 +1075,7 @@ document.addEventListener('copy', e => { if (S.view !== 'admin-panel' && getSele
 
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,[data-act="close-sheet"]'); if (!t) return; const d = t.dataset, a = A();
+  if (d.fdel) { const f = A().data.families.find(x => x.id === d.fdel); if (f) adminDo(() => api.familyDeleteApprove(f.id, !!f.del_at, f.del_fields || []), 'נמחק. המייל למשפחה בדרך'); return; }
   if (d.viewer && api.setDemoViewer) { api.setDemoViewer(d.viewer); await refreshMe(); S.my.loaded = false; await loadMy(); render(); reloadVisible(); return; }
   if (d.homekind) { S.homeKind = d.homekind; render(); loadHome(); { const b = document.getElementById('hk-' + d.homekind); if (b) b.focus({ preventScroll: true }); } return; }
   if (d.gocat) { closeDrawer(); S.cat = d.gocat; go('businesses'); return; }
@@ -1120,7 +1148,14 @@ document.addEventListener('click', async e => {
     case 'edit': startEdit(); return;
     case 'ask-delete': S.my.confirmDelete = true; render(); return;
     case 'cancel-delete': S.my.confirmDelete = false; render(); return;
-    case 'do-delete': try { await api.deleteFamily(S.my.family.id); S.my.family = null; S.my.deleted = true; S.my.confirmDelete = false; await refreshMe(); } catch (er) { fail(er); } render(true); return;
+    case 'do-delete': await delSave({ del_at: new Date().toISOString() }, 'הבקשה נשלחה לאישור מנהל'); return;
+    case 'undo-delete': await delSave({ del_at: null }, 'הבקשה בוטלה'); return;
+    case 'del-num': {
+      const ks = PHONES.map(x => x[0]).filter(k => (S.my.pick || {})[k] && S.my.family[k]);
+      if (!ks.length) { toast('צריך לסמן לפחות מספר אחד'); return; }
+      await delSave({ del_fields: (S.my.family.del_fields || []).concat(ks) }, 'הבקשה נשלחה לאישור מנהל'); return;
+    }
+    case 'del-num-cancel': await delSave({ del_fields: [] }, 'הבקשה בוטלה. בחרו שוב מי רואה את המספרים'); return;
     // ניהול
     case 'adm-retry': adminEnter(); return;
     case 'adm-refresh': a.busy = true; await adminReload(); a.busy = false; render(); toast('הנתונים עודכנו'); return;

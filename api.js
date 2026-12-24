@@ -27,6 +27,7 @@
     const m = (e && (e.message || e.error_description || e.msg)) || String(e || '');
     if (/rate_limited/.test(m)) return 'יותר מדי חיפושים בזמן קצר. נסו שוב בעוד כמה דקות.';
     if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה בקשות היום. אפשר לנסות שוב מחר.';
+    if (/delete_needs_approval/.test(m)) return 'המחיקה עוברת לאישור מנהל. רעננו את הדף ונסו שוב.';
     if (/residents_only/.test(m)) return 'המנוי מיועד למשפחות שאושרו באלפון.';
     if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
     if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
@@ -103,7 +104,6 @@
         if (row.id) { const { id, ...p } = row; return ok(sb.from('families').update(p).eq('id', id).select().single()); }
         return ok(sb.from('families').insert(row).select().single());
       },
-      async deleteFamily(id) { await ok(sb.from('families').delete().eq('id', id)); },
       async uid() { const s = await session(); return s ? s.user.id : ''; },
       async upload(file, folder) {
         const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' })[file.type] || 'jpg';
@@ -184,6 +184,8 @@
       // שלב 4: בקשות מנדרים פלוס. הרשמה שכבר נקלטה לא נוספת שוב
       async famReqAdd(rows) { let n = 0; for (let i = 0; i < rows.length; i += 200) n += (await ok(sb.from('family_requests').upsert(rows.slice(i, i + 200), { onConflict: 'source,ext_id', ignoreDuplicates: true }).select('id'))).length; return n; },
       famReqApprove: (id, fam, groups) => rpc('family_request_approve', { p_id: id, p_family: fam, p_groups: groups }),
+      // שלב 13: אישור בקשת מחיקה
+      familyDeleteApprove: (id, all, fields) => rpc('family_delete_approve', { p_id: id, p_all: all, p_fields: fields }),
       logAction: (a, t) => rpc('log_action', { p_action: a, p_target: t || '' }),
       async removeMedia(path) { if (path) await sb.storage.from('media').remove([path]); }
     };
@@ -249,15 +251,22 @@
         if (row.id) {
           const f = D.families.find(x => x.id === row.id);
           const moved = ['last_name', 'first_name', 'street', 'house_num'].some(k => k in row && row[k] !== f[k]);
-          Object.assign(f, row, { updated_at: now() });
-          if (moved) f.status = 'pending';
+          const old = JSON.parse(JSON.stringify(f)), P = ['home', 'm1', 'm2', 'fax'], had = old.del_fields || [];
+          Object.assign(f, row, { updated_at: now() }); f.vis = Object.assign({}, f.vis);
+          if (row.del_at && !old.del_at) { f.del_prev = old.status; f.status = 'pending'; }
+          if (old.del_at && row.del_at === null) f.status = f.del_prev;
+          let del = (f.del_fields || []).slice();
+          P.forEach(k => { if (!f[k] && old[k]) { f[k] = old[k]; if (k + '_name' in old) f[k + '_name'] = old[k + '_name']; del.push(k); } });
+          del = [...new Set(del)].filter(k => old[k] && f[k] === old[k]); del.forEach(k => { if (!had.includes(k)) f.vis[k] = 'h'; });
+          f.del_fields = del.filter(k => f.vis[k] === 'h');
+          if (moved) { f.status = 'pending'; if (f.del_at) f.del_prev = 'pending'; }
           return wait(f);
         }
         const f = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', created_at: now(), consent_at: now() }, row);
         D.families.push(f);
         return wait(f, 400);
       },
-      async deleteFamily(id) { D.families = D.families.filter(f => f.id !== id); return wait(true); },
+      async familyDeleteApprove(id, all) { const f = D.families.find(x => x.id === id); if (all) D.families = D.families.filter(x => x !== f); else { f.del_fields.forEach(k => { f[k] = ''; if (k + '_name' in f) f[k + '_name'] = ''; }); f.del_fields = []; } log(all ? 'families:delete' : 'families:update', f.last_name + ', ' + f.first_name); return wait(true); },
       async upload(file) { return fileUrl(file); },
       async uid() { return 'demo'; },
       async submitBusiness(row, logo) {

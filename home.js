@@ -95,7 +95,7 @@
     return `<section class="section joinbox" aria-labelledby="h-join"><span class="jbig" aria-hidden="true">${dt('users')}</span>
       <div class="jtxt"><h2 id="h-join">המשפחה שלכם כבר באלפון?</h2><p>הצטרפו לאלפון רכסים, אפשרו לשכנים למצוא אתכם ובחרו בעצמכם אילו פרטים יוצגו.</p></div>
       <div class="jcta"><a class="btn primary" href="${mine ? '#me' : '#register'}">${ic(mine ? 'user' : 'plus')}${mine ? 'לפרטים שלי' : 'מצטרפים לאלפון'}</a>${mine ? '' : '<a class="jme" href="#me">כבר רשומים? לעדכון הפרטים</a>'}</div>
-      <div class="jpriv">${ic('shield')}<p><b>אתם שולטים בפרטים</b>לכל טלפון ולכתובת בוחרים מי רואה: כולם, רק רשומים או אף אחד. אפשר לשנות או למחוק בכל עת.</p></div></section>`;
+      <div class="jpriv">${ic('shield')}<p><b>אתם שולטים בפרטים</b>לכל טלפון ולכתובת בוחרים מי רואה: כולם, רק רשומים או אף אחד. אפשר לשנות או לבקש מחיקה בכל עת.</p></div></section>`;
   }
 
   window.homeIdle = () => {
