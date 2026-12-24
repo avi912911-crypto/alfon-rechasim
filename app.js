@@ -557,7 +557,7 @@ async function delSave(patch, msg) {
   render(true);
 }
 function vMe() {
-  if (!S.me.real) return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">כאן מעדכנים את פרטי המשפחה, בוחרים מה מוצג, או מוחקים את הרשומה.</p></div>${loginBox('כניסה לאזור האישי', 'עם המייל שאיתו נרשמתם.')}</div>`;
+  if (!S.me.real) return `<div class="wrap page"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">כאן מעדכנים את פרטי המשפחה, בוחרים מה מוצג, או מבקשים למחוק אותם.</p></div>${loginBox('כניסה לאזור האישי', 'עם המייל שאיתו נרשמתם.')}</div>`;
   const m = S.my;
   const out = `<button type="button" class="btn ghost sm" data-act="logout">יציאה מהחשבון</button>`;
   if (m.deleted) return `<div class="wrap page" style="max-width:720px"><div class="card"><div class="note ok">${ic('check')}<div><b>הרשומה נמחקה מהאלפון.</b></div></div><div class="actions" style="justify-content:flex-start"><a class="btn" href="#home">לעמוד הבית</a>${out}</div></div></div>`;
