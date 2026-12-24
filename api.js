@@ -28,7 +28,8 @@
     if (/rate_limited/.test(m)) return 'יותר מדי חיפושים בזמן קצר. נסו שוב בעוד כמה דקות.';
     if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה בקשות היום. אפשר לנסות שוב מחר.';
     if (/delete_needs_approval/.test(m)) return 'המחיקה עוברת לאישור מנהל. רעננו את הדף ונסו שוב.';
-    if (/residents_only/.test(m)) return 'המנוי מיועד למשפחות שאושרו באלפון.';
+    if (/residents_only/.test(m)) return 'האפשרות הזו סגורה.';
+    if (/mail_text_bad/.test(m)) return 'צריך למלא נושא ותוכן, ולא ארוך מדי.';
     if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
     if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
     if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
@@ -73,7 +74,7 @@
         const s = await session();
         if (!s) return { kind: 'guest', real: false, adminUser: false, email: '', subUntil: null };
         const st = await rpc('me_status');
-        return { kind: st.kind, real: st.real, adminUser: st.admin_user, email: s.user.email || '', subUntil: st.sub_until, userId: s.user.id };
+        return { kind: st.kind, real: st.real, adminUser: st.admin_user, email: s.user.email || '', userId: s.user.id };
       },
       async verifyHuman(token) { const { error } = await sb.auth.signInAnonymously({ options: { captchaToken: token } }); if (error) throw error; },
       async sendEmailCode(email, token) {
@@ -156,18 +157,17 @@
       },
       async mfaVerify(factorId, code) { const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code }); if (error) throw error; },
       async adminLoad() {
-        const [families, businesses, orders, ads, hero, subs, log, admins] = await Promise.all([
+        const [families, businesses, orders, ads, hero, log, admins] = await Promise.all([
           fetchAll(() => sb.from('families').select('*').order('last_name').order('first_name')),
           fetchAll(() => sb.from('businesses').select('*').order('created_at', { ascending: false })),
           ok(sb.from('print_orders').select('*').order('created_at', { ascending: false }).limit(1000)),
           ok(sb.from('ads').select('*').order('created_at', { ascending: false })),
           ok(sb.from('hero_images').select('*').order('sort')),
-          ok(sb.from('subscriptions').select('*').order('until', { ascending: false })),
           ok(sb.from('audit_log').select('*').order('at', { ascending: false }).limit(200)),
           ok(sb.from('admins').select('*'))
         ]);
         return {
-          families, orders, subs, log, admins,
+          families, orders, log, admins,
           businesses: businesses.map(b => ({ ...b, logo_url: mediaUrl(b.logo_path) })),
           ads: ads.map(a => ({ ...a, image_url: mediaUrl(a.image_path) })),
           hero: hero.map(h => ({ ...h, url: mediaUrl(h.path) }))
@@ -177,13 +177,18 @@
       adminUpdate: (t, id, patch) => ok(sb.from(t).update(patch).eq('id', id).select().single()),
       adminDelete: (t, id, key) => ok(sb.from(t).delete().eq(key || 'id', id)),
       saveSettings: data => ok(sb.from('settings').update({ data }).eq('id', 1)),
-      addSubscription: (email, until, note) => rpc('admin_add_subscription', { p_email: email, p_until: until, p_note: note || '' }),
       addAdmin: email => rpc('admin_add_admin', { p_email: email }),
       // שלב 6: מייל הכניסה של כל משפחה, למנהלים בלבד
       familyEmails: () => rpc('admin_family_emails'),
       // שלב 4: בקשות מנדרים פלוס. הרשמה שכבר נקלטה לא נוספת שוב
       async famReqAdd(rows) { let n = 0; for (let i = 0; i < rows.length; i += 200) n += (await ok(sb.from('family_requests').upsert(rows.slice(i, i + 200), { onConflict: 'source,ext_id', ignoreDuplicates: true }).select('id'))).length; return n; },
       famReqApprove: (id, fam, groups) => rpc('family_request_approve', { p_id: id, p_family: fam, p_groups: groups }),
+      // שלב 15: מונה ומיילים
+      siteHit: k => rpc('site_hit', { p_kind: k }),
+      siteStats: () => rpc('admin_site_stats'),
+      mailGet: () => rpc('admin_mail_get'),
+      mailSave: x => rpc('admin_mail_save', { p: x }),
+      mailTest: k => rpc('admin_mail_test', { p_kind: k }),
       // שלב 13: אישור בקשת מחיקה
       familyDeleteApprove: (id, all, fields) => rpc('family_delete_approve', { p_id: id, p_all: all, p_fields: fields }),
       logAction: (a, t) => rpc('log_action', { p_action: a, p_target: t || '' }),
@@ -212,7 +217,7 @@
       live: false, shortView, mediaUrl: p => p,
       async init() {},
       setDemoViewer(k) { me.kind = k; me.real = k !== 'guest' && k !== 'human'; },
-      async whoami() { return wait({ kind: kindNow(), real: me.real, adminUser: true, email: me.real ? 'demo@example.com' : '', subUntil: me.kind === 'paid' ? '2027-12-31' : null }, 50); },
+      async whoami() { return wait({ kind: kindNow(), real: me.real, adminUser: true, email: me.real ? 'demo@example.com' : '' }, 50); },
       async verifyHuman() { if (me.kind === 'guest') me.kind = 'human'; return wait(true, 400); },
       async sendEmailCode() { return wait(true, 400); },
       async verifyEmailCode(email, code) { if (!/^\d{6,8}$/.test(code)) throw new Error('invalid otp'); me.real = true; me.kind = 'member'; return wait(true, 300); },
@@ -266,6 +271,11 @@
         D.families.push(f);
         return wait(f, 400);
       },
+      async siteHit(k) { D.hits = D.hits || { visit: 41, visitor: 28, search: 63 }; D.hits[k]++; return wait(true, 20); },
+      async siteStats() { D.hits = D.hits || { visit: 41, visitor: 28, search: 63 }; return wait([D.hits, { visit: 57, visitor: 39, search: 88 }, { visit: 33, visitor: 25, search: 40 }].map((x, i) => Object.assign({ day: new Date(Date.now() - i * 864e5).toISOString().slice(0, 10) }, x))); },
+      async mailGet() { D.mail = D.mail || { enabled: true, digest_on: true, digest_empty: false, digest_hour: 23, texts: {}, recent: [], defaults: Object.fromEntries(['approved', 'again', 'del_num', 'del_fam', 'digest'].map(k => [k, { subj: k === 'digest' ? '{בקשות}' : 'משפחת {משפחה}, הודעה לדוגמה', body: k === 'digest' ? 'באלפון רכסים {בקשות}. {המתנה}\n\n{כפתור}' : 'שלום למשפחת {משפחה},\n\nזה נוסח לדוגמה.\n\n{כפתור}\n\nתודה,\nאלפון רכסים' }])) }; return wait(D.mail); },
+      async mailSave(x) { const m = D.mail; Object.assign(m, JSON.parse(JSON.stringify(x))); Object.keys(m.texts).forEach(k => { if (JSON.stringify(m.texts[k]) === JSON.stringify(m.defaults[k])) delete m.texts[k]; }); return wait(true); },
+      async mailTest(k) { D.mail.recent.unshift({ kind: 'test_' + k, to: 'admin@demo', at: now(), sent: now(), tries: 1 }); return wait('admin@demo'); },
       async familyDeleteApprove(id, all) { const f = D.families.find(x => x.id === id); if (all) D.families = D.families.filter(x => x !== f); else { f.del_fields.forEach(k => { f[k] = ''; if (k + '_name' in f) f[k + '_name'] = ''; }); f.del_fields = []; } log(all ? 'families:delete' : 'families:update', f.last_name + ', ' + f.first_name); return wait(true); },
       async upload(file) { return fileUrl(file); },
       async uid() { return 'demo'; },
@@ -298,7 +308,7 @@
         return wait({
           families: D.families.slice().sort((a, b) => a.last_name.localeCompare(b.last_name, 'he')),
           businesses: D.businesses.map(b => ({ ...b, logo_url: b.logo_path })),
-          orders: D.orders, subs: D.subs, log: D.log, admins: D.admins,
+          orders: D.orders, log: D.log, admins: D.admins,
           ads: D.ads.map(a => ({ ...a, image_url: a.image_path })),
           hero: D.hero.map(h => ({ ...h, url: h.path }))
         }, 200);
@@ -307,12 +317,6 @@
       async adminUpdate(t, id, patch) { const r = D[TBL[t]].find(x => x.id === id); Object.assign(r, patch); if (t === 'cancel_requests') r.id_number = ''; log(t + ':update', r.name || (r.last_name ? r.last_name + ', ' + r.first_name : '')); return wait(r); },
       async adminDelete(t, id, key) { D[TBL[t]] = D[TBL[t]].filter(x => x[key || 'id'] !== id); log(t + ':delete', id); return wait(true); },
       async saveSettings(data) { D.settings = data; log('settings:update', ''); return wait(true); },
-      async addSubscription(email, until, note) {
-        const i = D.subs.findIndex(s => s.email === email.toLowerCase());
-        const s = { user_id: uid(), email: email.toLowerCase(), until, note: note || '', created_at: now() };
-        if (i >= 0) D.subs[i] = Object.assign(D.subs[i], { until, note }); else D.subs.unshift(s);
-        log('subscriptions:insert', email); return wait(true);
-      },
       async addAdmin(email) { D.admins.push({ user_id: uid(), email: email.toLowerCase() }); log('admins:insert', email); return wait(true); },
       async famReqAdd(rows) { const add = rows.filter(r => !D.famreqs.some(x => x.ext_id === r.ext_id)); add.forEach(r => D.famreqs.unshift(Object.assign({ id: uid(), status: 'pending', created_at: now() }, JSON.parse(JSON.stringify(r))))); return wait(add.length, 300); },
       async famReqApprove(id, fam, groups) {
@@ -384,7 +388,7 @@
     ];
     const businesses = B.map((b, i) => ({
       id: 'b' + i, name: b[0], cat: b[1], role: b[2], descr: b[3], address: b[4], phone: b[5], web: b[6] || '', sponsored: !!b[7],
-      plan: b[7] ? 'promoted' : 'basic', status: b[8] || 'approved', logo_path: '', paid_until: null, created_at: new Date(t0 - i * 864e5).toISOString()
+      plan: b[7] ? 'promoted' : 'basic', status: b[8] || 'approved', owner_id: 'o' + i, street_search: false, logo_path: '', paid_until: null, created_at: new Date(t0 - i * 864e5).toISOString()
     }));
     const AD = [['חשמל הכרמל', 'קריאת שירות ב-24 שעות, בכל רחבי רכסים', '052-7600112'], ['סת"ם מהודר', 'בדיקת תפילין ומזוזות, תור תוך יומיים', '052-7655430'],
       ['הובלות הצפון', 'דירות ומשרדים, הצעת מחיר בטלפון', '050-4199980'], ['מכולת השכונה', 'משלוחים עד הבית בכל רכסים', '04-9535540']];

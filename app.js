@@ -32,7 +32,7 @@ const moreBtn = (k, label) => `<button type="button" class="mini morebtn" data-m
 const avColor = s => { const c = (s || '').charCodeAt(0) || 0; return 'c' + (c % 5); };
 const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 120, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
 // ברירות מחדל עד ש-shop.js נטען, כדי שהאתר יעבוד גם בלעדיו
-window.shopFoot = window.shopDrawer = window.shopPolicy = window.shopSubCard = window.shopSettingsCard = () => '';
+window.shopFoot = window.shopDrawer = window.shopPolicy = window.shopSettingsCard = () => '';
 window.shopOpen = window.shopOn = () => false; window.shopItem = () => ({}); window.shopNis = String; window.shopPrice = () => 'המחיר יימסר בהמשך'; window.SHOP_TERMS = '';
 const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, offers: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
 const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', trade: '', area: '', emergency: false, logo: null, errors: {}, agree: false, done: false, busy: false });
@@ -47,7 +47,7 @@ const S = {
   reg: EMPTY_REG(), biz2: EMPTY_BIZ(),
   my: { family: null, loaded: false, confirmDelete: false, deleted: false },
   preq: { name: '', phone: '', addr: '', copies: 1, errors: {}, done: false, busy: false },
-  admin: { stage: 'loading', email: '', factorId: '', enroll: null, code: '', err: '', busy: false, tab: 'requests', data: null, famQ: '', bizF: 'all', sheet: null, confirm: '', adForm: null, subForm: { email: '', until: '', note: '' }, adminEmail: '', setForm: null }
+  admin: { stage: 'loading', email: '', factorId: '', enroll: null, code: '', err: '', busy: false, tab: 'requests', data: null, famQ: '', bizF: 'all', sheet: null, confirm: '', adForm: null, adminEmail: '', setForm: null }
 };
 
 /* ---------- עזרים ---------- */
@@ -56,7 +56,7 @@ const norm = s => (s || '').replace(/[֑-ׇ]/g, '').replace(/["'״׳\-.]/g, '').
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const dig = p => String(p || '').replace(/\D/g, '');
 const human = () => S.me.kind !== 'guest';
-const paid = () => S.me.kind === 'paid';
+const paid = () => S.me.kind === 'paid'; // מותר לחפש לפי רחוב: מנהל, או בעל עסק שמנהל פתח לו
 const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
 function hl(text, q) {
   text = String(text || ''); const t = esc(text); q = (q || '').trim(); if (!q) return t;
@@ -85,7 +85,7 @@ function famRec(f, q = '', opt = {}) {
     const main = ph.find(p => !p[2]);
     if (f.held) side = `<span class="lockline">${ic('lock')}${f.held === 'quota' ? 'זמין מחר' : 'חפשו שם מלא'}</span>`;
     else if (main) side = `<a class="call" href="tel:${dig(main[1])}" aria-label="חיוג למשפחת ${esc(f.last)}, ${esc(main[1])}">${ic('phone')}<span class="lbl">חיוג</span></a>`;
-    else if (f.locked) side = `<span class="lockline">${ic('lock')}${as === 'human' ? 'לרשומים' : 'לא מוצג'}</span>`;
+    else if (f.locked) side = `<span class="lockline">${ic('lock')}${as === 'human' ? 'לרשומים' : 'לא מוצג לכם'}</span>`;
     else side = `<span class="lockline">${ic('eye')}טלפון לא מוצג</span>`;
     const items = ph.map(([l, n, fx]) => fx ? `<span><span class="k">${esc(l)}</span><span class="n">${esc(n)}</span></span>` : `<a href="tel:${dig(n)}"><span class="k">${esc(l)}</span><span class="n">${esc(n)}</span></a>`);
     if (f.email) items.push(`<a href="mailto:${esc(f.email)}"><span class="k">מייל</span><span class="n">${esc(f.email)}</span></a>`);
@@ -245,8 +245,8 @@ const pageBanner = (title, sub, art) => `<div class="page-banner"><div class="wr
 
 /* ---------- משפחות ---------- */
 function filterControls(prefix) {
-  if (!paid()) return ''; // חיפוש לפי רחוב: רק למנויים. לאחרים האפשרות לא מוצגת בכלל.
-  return `<div class="fgroup"><label class="lbl" for="${prefix}street">רחוב</label><select class="sel" id="${prefix}street" data-filter="street"><option value="">כל הרחובות</option>${S.streets.list.map(s => `<option ${S.street === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><span class="small muted">חיפוש לפי רחוב זמין למנויים.</span></div>`;
+  if (!paid()) return ''; // חיפוש לפי רחוב: רק למנהלים ולבעלי עסקים שמנהל פתח להם. לאחרים האפשרות לא מוצגת בכלל.
+  return `<div class="fgroup"><label class="lbl" for="${prefix}street">רחוב</label><select class="sel" id="${prefix}street" data-filter="street"><option value="">כל הרחובות</option>${S.streets.list.map(s => `<option ${S.street === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>`;
 }
 function vFamilies() {
   const L = 'אבגדהוזחטיכלמנסעפצקרשת'.split(''); const have = new Set(S.letters);
@@ -534,7 +534,7 @@ async function loadMy() {
 function acctType() {
   const me = S.me, f = S.my.family;
   const [cls, icon, t] = me.adminUser ? ['ok', 'shield', 'מנהל']
-    : me.kind === 'paid' ? ['ok', 'star', 'מנוי' + (me.subUntil ? ` עד ${fmtDate(me.subUntil)}` : '')]
+    : me.kind === 'paid' ? ['ok', 'store', f && f.status === 'approved' ? 'תושב רשום ובעל עסק, עם חיפוש לפי רחוב' : 'בעל עסק, עם חיפוש לפי רחוב']
     : me.kind === 'member' ? ['ok', 'check', 'תושב רשום']
     : f && f.del_at ? ['wait', 'clock', 'מבקר, המשפחה ממתינה למחיקה']
     : f && f.status === 'pending' ? ['wait', 'clock', 'ממתין לאישור כתושב רשום']
@@ -562,8 +562,7 @@ function vMe() {
   const out = `<button type="button" class="btn ghost sm" data-act="logout">יציאה מהחשבון</button>`;
   if (m.deleted) return `<div class="wrap page" style="max-width:720px"><div class="card"><div class="note ok">${ic('check')}<div><b>הרשומה נמחקה מהאלפון.</b></div></div><div class="actions" style="justify-content:flex-start"><a class="btn" href="#home">לעמוד הבית</a>${out}</div></div></div>`;
   if (!m.loaded) return `<div class="wrap page"><div class="list" aria-busy="true">${'<div class="skel"><i></i><i></i></div>'.repeat(2)}</div></div>`;
-  const sub = S.me.subUntil ? `<section class="card"><h2>מנוי</h2><p style="margin:0">${ic('check', 'style="vertical-align:-4px;color:var(--ok)"')} חיפוש לפי רחוב פעיל עד ${esc(fmtDate(S.me.subUntil))}.</p></section>`
-    : shopSubCard();
+  const sub = S.me.kind === 'paid' && !S.me.adminUser ? `<section class="card"><h2>חיפוש לפי רחוב</h2><p style="margin:0">${ic('check', 'style="vertical-align:-4px;color:var(--ok)"')} פתוח לכם בעמוד <a href="#families">המשפחות</a>, כבעלי עסק באלפון.</p></section>` : '';
   const f = m.family;
   if (!f) return `<div class="wrap page" style="max-width:720px"><div class="page-head"><h1>האזור שלי</h1><p class="muted" style="margin:0">מחוברים בתור <bdi>${esc(S.me.email)}</bdi>.</p>${acctType()}</div><div style="display:grid;gap:24px"><section class="card"><h2>המשפחה שלכם עוד לא באלפון</h2><p class="muted" style="margin:0">ההרשמה לוקחת כמה דקות, ואתם בוחרים מה מוצג.</p><div><a class="btn primary" href="#register">הרשמת המשפחה</a></div></section>${window.meExtras ? window.meExtras() : ''}${sub}<div>${out}</div></div></div>`;
   const st = f.del_at ? ['wait', 'clock', 'ממתין למחיקה'] : STATUS_HE[f.status] || STATUS_HE.pending;
@@ -683,7 +682,7 @@ function policyHtml() {
     <p>כדי למנוע העתקה של האלפון, אנחנו שומרים עד יומיים אילו משפחות הוצגו לכל משתמש. המידע משמש רק לחישוב המכסה היומית. אם משתמש הגיע למכסה, נשמר רישום על כך עד 30 יום.</p>
     ${shopPolicy()}
     <b>זכויותיך ובקשות הסרה או מחיקה</b>
-    <p>אפשר לעיין בפרטים, לעדכן אותם ולבקש למחוק אותם בכל עת ב"אזור שלי". מרגע הבקשה הפרטים שביקשתם למחוק לא מוצגים באלפון. הם נמחקים אחרי אישור מנהל, ואז נשלח אליכם מייל. לבירור לגבי המידע שנמסר, לבקשת עדכון, להסרה מרשימת התפוצה או למחיקה מהאלפון, ניתן לפנות אלינו בכל עת בדוא"ל: <a href="mailto:${mail}"><bdi dir="ltr">${mail}</bdi></a></p>
+    <p>אפשר לעיין בפרטים, לעדכן אותם ולבקש למחוק אותם בכל עת ב"אזור שלי". מרגע הבקשה הפרטים שביקשתם למחוק לא מוצגים באלפון. הם נמחקים אחרי אישור מנהל, ואז נשלח אליכם מייל. האתר סופר כמה כניסות וחיפושים היו בכל יום, בלי לשמור מי נכנס ומה חיפש. לבירור לגבי המידע שנמסר, לבקשת עדכון, להסרה מרשימת התפוצה או למחיקה מהאלפון, ניתן לפנות אלינו בכל עת בדוא"ל: <a href="mailto:${mail}"><bdi dir="ltr">${mail}</bdi></a></p>
     <p class="small muted">עודכן ב-23.12.2026</p>`;
 }
 function vPrivacy() { return `<div class="wrap page" style="max-width:760px"><div class="page-head"><h1>מדיניות הפרטיות</h1></div><div class="card policy">${policyHtml()}</div></div>`; }
@@ -834,10 +833,11 @@ function admBusinesses(d) {
   const F = A().bizF;
   const list = d.businesses.filter(b => F === 'all' || b.status === F);
   return `<section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><h2>עסקים (${d.businesses.length})</h2><button type="button" class="btn sm" data-act="exp-biz">ייצוא לאקסל</button></div>
-  <div class="seg" role="group" aria-label="סינון">${[['all', 'הכל'], ['approved', 'מאושרים'], ['pending', 'ממתינים'], ['paused', 'מושהים'], ['rejected', 'נדחו']].map(([k, l]) => `<button type="button" data-bizf="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div>
+  <p class="small muted" style="margin:0">חיפוש לפי רחוב סגור לכל התושבים. אפשר לפתוח אותו כאן לבעל עסק מאושר, ולסגור בכל רגע. אם העסק מושהה או נמחק, החיפוש נסגר לבד.</p>
+  <div class="seg" role="group" aria-label="סינון" style="max-width:100%;overflow-x:auto">${[['all', 'הכל'], ['approved', 'מאושרים'], ['pending', 'ממתינים'], ['paused', 'מושהים'], ['rejected', 'נדחו']].map(([k, l]) => `<button type="button" data-bizf="${k}" aria-pressed="${F === k}">${l}</button>`).join('')}</div>
   <div class="tbl">${list.map(b => `<div class="trow biz"><div><b>${esc(b.name)}</b> ${b.sponsored ? '<span class="adtag">מקודם</span>' : ''}<div class="small muted">${esc(catName(b.cat))}${b.trade ? ' · ' + esc(b.trade) : ''}${b.emergency ? ' · חירום' : ''} · ${esc(b.phone)} · ${b.plan === 'promoted' ? 'מסלול מקודם' : 'מסלול בסיסי'}</div>
-    <label class="small">שולם עד <input type="date" data-bpaid="${b.id}" value="${esc(b.paid_until || '')}" style="min-height:36px"></label></div>${stChip(b.status)}
-    <div class="tacts">${b.status !== 'approved' ? `<button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button>` : `<button type="button" class="btn sm" data-bstatus="paused" data-id="${b.id}">השהיה</button>`}<button type="button" class="btn sm" data-bsponsor="${b.id}">${b.sponsored ? 'ביטול קידום' : 'קידום'}</button>${delBtn('businesses:' + b.id)}</div></div>`).join('') || '<p class="muted">אין עסקים ברשימה הזו.</p>'}</div></section>`;
+    <label class="small">שולם עד <input type="date" data-bpaid="${b.id}" value="${esc(b.paid_until || '')}" style="min-height:36px"></label>${b.street_search ? `<div class="small" style="margin-top:6px">${ic('road', 'style="vertical-align:-4px"')} <b>${b.status === 'approved' ? 'חיפוש לפי רחוב פתוח' : 'חיפוש לפי רחוב ייפתח כשהעסק יאושר'}</b></div>` : ''}</div>${stChip(b.status)}
+    <div class="tacts">${b.status !== 'approved' ? `<button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button>` : `<button type="button" class="btn sm" data-bstatus="paused" data-id="${b.id}">השהיה</button>`}<button type="button" class="btn sm" data-bsponsor="${b.id}">${b.sponsored ? 'ביטול קידום' : 'קידום'}</button>${b.street_search || (b.status === 'approved' && b.owner_id) ? `<button type="button" class="btn sm" data-bstreet="${b.id}">${b.street_search ? 'סגירת חיפוש רחובות' : 'פתיחת חיפוש רחובות'}</button>` : ''}${delBtn('businesses:' + b.id)}</div></div>`).join('') || '<p class="muted">אין עסקים ברשימה הזו.</p>'}</div></section>`;
 }
 function admOrders(d) {
   const sf = A().setForm || S.settings, P = sf.printReq || {};
@@ -888,15 +888,11 @@ function admAds(d) {
       <span>סוג קובץ: JPG, PNG או WebP, עד 500KB. בלי וידאו ובלי קול.</span></div></section></div></div>`;
 }
 function admSettings(d) {
-  const sf = A().setForm || S.settings, sub = A().subForm;
+  const sf = A().setForm || S.settings;
   return `<div class="admin" style="margin-top:0"><div style="display:grid;gap:24px;min-width:0">
     ${shopSettingsCard(sf)}
     ${window.ADM_X ? window.ADM_X.settingsCard(sf) : ''}
-    <section class="card"><h2>מנויים (${d.subs.length})</h2><p class="muted" style="margin:0">רכישה באתר מאשרים בלשונית "רכישות וביטולים", והמנוי מופעל לבד. כאן אפשר להוסיף מנוי ידנית, לפי המייל שאיתו הוא נכנס לאתר.</p>
-      <div class="two"><div class="f"><label for="sub-e">מייל</label><input id="sub-e" data-subf="email" type="email" dir="ltr" value="${esc(sub.email)}"></div><div class="f"><label for="sub-u">בתוקף עד</label><input id="sub-u" data-subf="until" type="date" value="${esc(sub.until)}"></div></div>
-      <div class="f"><label for="sub-n">הערה <span class="hint">(לא חובה)</span></label><input id="sub-n" data-subf="note" maxlength="200" value="${esc(sub.note)}"></div>
-      <div><button type="button" class="btn primary" data-act="sub-add">הוספה או חידוש</button></div>
-      <div class="tbl">${d.subs.map(s => `<div class="trow"><div><b dir="ltr">${esc(s.email)}</b><div class="small muted">עד ${esc(fmtDate(s.until))}${s.note ? ' · ' + esc(s.note) : ''}</div></div>${new Date(s.until) >= new Date(new Date().toDateString()) ? '<span class="status ok">פעיל</span>' : '<span class="status bad">פג</span>'}<div class="tacts">${delBtn('subscriptions:' + s.user_id, 'הסרה')}</div></div>`).join('')}</div></section></div>
+    </div>
     <section class="card"><h2>מנהלים</h2><p class="muted" style="margin:0">מנהל חדש צריך להיכנס לאתר פעם אחת עם המייל שלו, ואז מוסיפים אותו כאן. בכניסה הבאה הוא יפעיל אימות דו-שלבי.</p>
       <div class="tbl">${d.admins.map(x => `<div class="trow"><b dir="ltr">${esc(x.email)}</b><span></span><div class="tacts">${x.email === A().email ? '<span class="small muted">זה אתם</span>' : delBtn('admins:' + x.user_id, 'הסרה')}</div></div>`).join('')}</div>
       <div class="f"><label for="adm-new">מייל של מנהל נוסף</label><input id="adm-new" data-admemail="1" type="email" dir="ltr" value="${esc(A().adminEmail)}"></div>
@@ -1002,7 +998,6 @@ document.addEventListener('input', e => {
   if (t.dataset.qbind) { S.preq[t.dataset.qbind] = t.value; }
   if (t.dataset.afbind && A().sheet) { A().sheet.f[t.dataset.afbind] = t.value; }
   if (t.dataset.adf && A().adForm) { A().adForm[t.dataset.adf] = t.value; }
-  if (t.dataset.subf) { A().subForm[t.dataset.subf] = t.value; }
   if (t.dataset.admemail) { A().adminEmail = t.value; }
   if (t.dataset.sf && A().setForm) { setPath(A().setForm, t.dataset.sf, t.type === 'number' ? Math.min(+t.max || 60, Math.max(+t.min || 3, +t.value || 8)) : t.value); }
 });
@@ -1097,6 +1092,7 @@ document.addEventListener('click', async e => {
     return;
   }
   if (d.fstatus) { adminDo(() => api.adminUpdate('families', d.id, { status: d.fstatus }), d.fstatus === 'approved' ? 'אושר ונוסף לאלפון' : 'הבקשה נדחתה'); return; }
+  if (d.bstreet) { const b = a.data.businesses.find(x => x.id === d.bstreet); if (b) adminDo(() => api.adminUpdate('businesses', b.id, { street_search: !b.street_search }), b.street_search ? 'החיפוש לפי רחוב נסגר' : 'החיפוש לפי רחוב נפתח לבעל העסק'); return; }
   if (d.bstatus) { adminDo(() => api.adminUpdate('businesses', d.id, { status: d.bstatus }), d.bstatus === 'approved' ? 'העסק אושר' : 'נשמר').then(loadBiz); return; }
   if (d.bsponsor) { const b = a.data.businesses.find(x => x.id === d.bsponsor); adminDo(() => api.adminUpdate('businesses', b.id, { sponsored: !b.sponsored }), 'נשמר').then(loadBiz); return; }
   if (d.fedit) { openFamSheet(d.fedit); return; }
@@ -1185,12 +1181,6 @@ document.addEventListener('click', async e => {
         await api.adminInsert('ads', { name: f.name.trim(), line: f.line.trim(), phone: f.phone.trim(), link: f.link.trim(), image_path, slots: f.slots, active: true, starts: f.starts || null, ends: f.ends || null });
         a.adForm = null;
       }, 'הפרסומת עלתה').then(loadPublicMedia);
-      return;
-    }
-    case 'sub-add': {
-      const s = a.subForm;
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.email.trim()) || !s.until) { toast('צריך מייל תקין ותאריך תוקף'); return; }
-      adminDo(async () => { await api.addSubscription(s.email.trim(), s.until, s.note); a.subForm = { email: '', until: '', note: '' }; }, 'המנוי נשמר');
       return;
     }
     case 'admin-add': {
