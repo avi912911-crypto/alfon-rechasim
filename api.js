@@ -42,6 +42,7 @@
     if (/expired|invalid.*(otp|token|code)|(otp|token|code).*invalid/i.test(m)) return 'הקוד לא נכון או שפג תוקפו. אפשר לבקש קוד חדש.';
     if (/Invalid TOTP|mfa|factor/i.test(m)) return 'הקוד מאפליקציית האימות לא נכון. נסו את הקוד העדכני.';
     if (/rate limit|security purposes|too many/i.test(m)) return 'נשלחו יותר מדי בקשות. נסו שוב בעוד כמה דקות.';
+    if (/error sending .*(mail|email)/i.test(m)) return 'לא הצלחנו לשלוח את המייל. זו תקלה אצלנו, והכתובת שלכם לא הבעיה. נסו שוב מאוחר יותר.';
     if (/payload too large|exceeded the maximum|mime type/i.test(m)) return 'הקובץ גדול מדי או מסוג לא נתמך. JPG, PNG או WebP, עד 500KB.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'אין חיבור לשרת. בדקו את האינטרנט ונסו שוב.';
     if (/check constraint|violates/i.test(m)) return 'אחד הפרטים לא תקין. בדקו את השדות ונסו שוב.';
