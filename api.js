@@ -29,6 +29,9 @@
     if (/too_many_orders/.test(m)) return 'כבר נשלחו כמה בקשות היום. אפשר לנסות שוב מחר.';
     if (/delete_needs_approval/.test(m)) return 'המחיקה עוברת לאישור מנהל. רעננו את הדף ונסו שוב.';
     if (/residents_only/.test(m)) return 'האפשרות הזו סגורה.';
+    if (/finance_auto/.test(m)) return 'הרישום הזה נוצר מרכישה. משנים אותו דרך הרכישה עצמה.';
+    if (/finance_refund_big/.test(m)) return 'ההחזר לא יכול להיות גדול ממה ששולם.';
+    if (/payload too large receipt/.test(m)) return 'הקובץ גדול מדי. עד 5 מגה.';
     if (/mail_text_bad/.test(m)) return 'צריך למלא נושא ותוכן, ולא ארוך מדי.';
     if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
     if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
@@ -190,6 +193,15 @@
       mailGet: () => rpc('admin_mail_get'),
       mailSave: x => rpc('admin_mail_save', { p: x }),
       mailTest: k => rpc('admin_mail_test', { p_kind: k }),
+      // שלב 16: הכנסות והוצאות
+      finLoad: () => rpc('admin_finance'),
+      finSave: (id, row) => id ? ok(sb.from('finance').update(row).eq('id', id).select().single()) : ok(sb.from('finance').insert(row).select().single()),
+      finDelete: id => ok(sb.from('finance').delete().eq('id', id)),
+      finFixedSave: (id, row) => id ? ok(sb.from('finance_fixed').update(row).eq('id', id).select().single()) : ok(sb.from('finance_fixed').insert(row).select().single()),
+      finFixedDelete: id => ok(sb.from('finance_fixed').delete().eq('id', id)),
+      async finUpload(file) { const ext = ({ 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' })[file.type] || 'jpg', path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`; await ok(sb.storage.from('receipts').upload(path, file, { contentType: file.type, upsert: false })); return path; },
+      finFileUrl: async path => (await ok(sb.storage.from('receipts').createSignedUrl(path, 120))).signedUrl,
+      finRemoveFile: path => ok(sb.storage.from('receipts').remove([path])),
       // שלב 13: אישור בקשת מחיקה
       familyDeleteApprove: (id, all, fields) => rpc('family_delete_approve', { p_id: id, p_all: all, p_fields: fields }),
       logAction: (a, t) => rpc('log_action', { p_action: a, p_target: t || '' }),
@@ -277,6 +289,17 @@
       async mailGet() { D.mail = D.mail || { enabled: true, digest_on: true, digest_empty: false, digest_hour: 23, texts: {}, recent: [], defaults: Object.fromEntries(['approved', 'again', 'del_num', 'del_fam', 'digest'].map(k => [k, { subj: k === 'digest' ? '{בקשות}' : 'משפחת {משפחה}, הודעה לדוגמה', body: k === 'digest' ? 'באלפון רכסים {בקשות}. {המתנה}\n\n{כפתור}' : 'שלום למשפחת {משפחה},\n\nזה נוסח לדוגמה.\n\n{כפתור}\n\nתודה,\nאלפון רכסים' }])) }; return wait(D.mail); },
       async mailSave(x) { const m = D.mail; Object.assign(m, JSON.parse(JSON.stringify(x))); Object.keys(m.texts).forEach(k => { if (JSON.stringify(m.texts[k]) === JSON.stringify(m.defaults[k])) delete m.texts[k]; }); return wait(true); },
       async mailTest(k) { D.mail.recent.unshift({ kind: 'test_' + k, to: 'admin@demo', at: now(), sent: now(), tries: 1 }); return wait('admin@demo'); },
+      async finLoad() {
+        const F = D.fin = D.fin || { rows: [], fixed: [] }, today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+        F.fixed.forEach(x => { if (!x.made && x.starts <= today) { x.made = true; F.rows.push({ id: uid(), kind: 'out', day: x.starts, amount: x.amount, name: x.name, who: x.who, cat: x.cat, note: x.note, receipt: '', source: 'fixed' }); } });
+        D.shopOrders.forEach(o => { const has = k => F.rows.some(r => r.ref === o.id && r.kind === k), add = (kind, name) => F.rows.push({ id: uid(), kind, day: today, amount: o.amount, name, who: o.name, cat: 'biz', note: '', receipt: '', source: 'shop', ref: o.id }); if (o.status === 'paid' && o.amount > 0 && !has('in')) add('in', 'רישום עסק, כרטיס רגיל'); if (o.status === 'cancelled' && has('in') && !has('refund')) add('refund', 'החזר: רישום עסק, כרטיס רגיל'); });
+        return wait({ today, rows: F.rows.slice().sort((a, b) => b.day.localeCompare(a.day)), fixed: F.fixed });
+      },
+      async finSave(id, row) { if (id) Object.assign(D.fin.rows.find(x => x.id === id), row); else D.fin.rows.push(Object.assign({ id: uid(), source: 'manual', receipt: '' }, row)); return wait(true); },
+      async finDelete(id) { D.fin.rows = D.fin.rows.filter(x => x.id !== id); return wait(true); },
+      async finFixedSave(id, row) { if (id) Object.assign(D.fin.fixed.find(x => x.id === id), row); else D.fin.fixed.push(Object.assign({ id: uid() }, row)); return wait(true); },
+      async finFixedDelete(id) { D.fin.fixed = D.fin.fixed.filter(x => x.id !== id); return wait(true); },
+      async finUpload(file) { return fileUrl(file); }, async finFileUrl(x) { return x; }, async finRemoveFile() {},
       async familyDeleteApprove(id, all) { const f = D.families.find(x => x.id === id); if (all) D.families = D.families.filter(x => x !== f); else { f.del_fields.forEach(k => { f[k] = ''; if (k + '_name' in f) f[k + '_name'] = ''; }); f.del_fields = []; } log(all ? 'families:delete' : 'families:update', f.last_name + ', ' + f.first_name); return wait(true); },
       async upload(file) { return fileUrl(file); },
       async uid() { return 'demo'; },
