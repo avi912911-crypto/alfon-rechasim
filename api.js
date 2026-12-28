@@ -34,6 +34,7 @@
     if (/payload too large receipt/.test(m)) return 'הקובץ גדול מדי. עד 5 מגה.';
     if (/mail_text_bad/.test(m)) return 'צריך למלא נושא ותוכן, ולא ארוך מדי.';
     if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
+    if (/coupon_bad/.test(m)) return 'הקופון כבר לא זמין.';
     if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
     if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
     if (/request_handled/.test(m)) return 'הבקשה הזו כבר טופלה. רעננו את הנתונים.';
@@ -124,6 +125,7 @@
       submitPrintOrder: row => ok(sb.from('print_orders').insert(row)),
       // שלב 11: רכישות וביטולים
       shopOrder: row => ok(sb.from('shop_orders').insert(row)),
+      couponCheck: (code, kind) => rpc('coupon_check', { p_code: code, p_kind: kind }),
       cancelRequest: row => ok(sb.from('cancel_requests').insert(row)),
 
       /* שלב 2: גמ"חים, בתי כנסת, מספרים חשובים */
@@ -310,7 +312,13 @@
       },
       async submitPrintOrder(row) { D.orders.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 400); },
 
-      async shopOrder(row) { const s = D.settings, pr = row.kind === 'sub' ? s.subPrice : row.kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice; D.shopOrders.unshift(Object.assign({ id: uid(), status: 'new', email: 'demo@example.com', amount: parseFloat(pr) || 0, until: null, created_at: now() }, row)); return wait(true, 300); },
+      async shopOrder(row) { const s = D.settings, pr = row.kind === 'sub' ? s.subPrice : row.kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice; D.shopOrders.unshift(Object.assign({ id: uid(), status: 'new', email: 'demo@example.com', amount: parseFloat(pr) || 0, full_amount: parseFloat(pr) || 0, until: null, created_at: now() }, row, D.cpOk && row.coupon === D.cpOk.code ? { amount: D.cpOk.amount } : {})); return wait(true, 300); },
+      async couponCheck(code, kind) {
+        const k = code.replace(/[\s-]/g, '').toUpperCase(), c = D.coupons.find(x => x.code === k), s = D.settings, full = parseFloat(kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice) || 0, used = D.shopOrders.filter(o => o.coupon === k && o.status !== 'cancelled').length;
+        const why = !c || !c.active ? 'bad' : c.until && c.until < now().slice(0, 10) ? 'ended' : c.applies !== 'all' && c.applies !== kind ? 'kind' : c.max_uses && used >= c.max_uses ? 'used' : '';
+        if (why) return wait({ ok: false, why }, 200);
+        D.cpOk = { ok: true, code: k, kind, full, amount: Math.max(0, Math.round((c.off_kind === 'pct' ? full * (100 - c.off_value) / 100 : full - c.off_value) * 100) / 100), link: c['link_' + kind] || '' }; return wait(D.cpOk, 200);
+      },
       async cancelRequest(row) { D.cancels.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 300); },
 
       async gmachim() { return wait(D.gmachim.filter(g => g.status === 'approved').map(g => ({ ...g, phone: g.show_phone ? g.phone : '' })), 80); },
@@ -353,7 +361,7 @@
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };
-    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs', shop_orders: 'shopOrders', cancel_requests: 'cancels' };
+    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs', shop_orders: 'shopOrders', cancel_requests: 'cancels', coupons: 'coupons' };
     return api;
   }
 
@@ -426,7 +434,7 @@
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
       // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
-      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [],
+      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [], coupons: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,

@@ -1,10 +1,10 @@
 /* אלפון רכסים, שלב 11: מחירים, תנאי רכישה וביטול עסקה.
    כל עוד הפרטים חסרים או שהמכירה סגורה, המבקרים לא רואים כלום. מנהלים רואים טיוטה עם סימון של מה שחסר. */
 (() => {
-  const TERMS_VERSION = '2026-12-27';
+  const TERMS_VERSION = '2026-12-28';
   const sh = () => S.settings.shop || {};
   const num = v => { const m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : 0; };
-  const nis = n => `${Number(n).toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪`;
+  const nis = n => `${Number(n).toLocaleString('he-IL', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })} ₪`;
   const PER = { 1: 'לחודש', 3: 'ל-3 חודשים', 6: 'לחצי שנה', 12: 'לשנה' };
   const per = m => PER[m] || `ל-${m} חודשים`;
   const mail = () => S.settings.contactEmail || '';
@@ -45,7 +45,7 @@
   const draft = () => isOpen() || !preview() ? '' : `<div class="note wait" style="margin-bottom:24px">${ic('eye')}<div><b>טיוטה. רק מנהלים רואים את העמוד הזה.</b><br>${sellerMissing().length ? 'הפרטים שחסרים מסומנים. ממלאים אותם בניהול, בלשונית "הגדרות".' : expired() ? 'תוקף המחירים עבר. מעדכנים אותו בניהול, בלשונית "הגדרות".' : 'כל פרטי המוכר מלאים. פותחים את המכירה בניהול, בלשונית "הגדרות".'}</div></div>`;
   const closed = title => `<div class="wrap page" style="max-width:720px"><div class="card"><h1>${title}</h1><div class="note wait">${ic('clock')}<div><b>המחירים יפורסמו כאן בקרוב.</b></div></div><div><a class="btn" href="#home">לעמוד הבית</a></div></div></div>`;
   const vatLine = () => ({ incl: 'המחירים סופיים וכוללים מע"מ.', none: 'המחירים סופיים. לא נוסף עליהם מע"מ.' })[sh().vat] || miss('האם המחיר כולל מע"מ');
-  const validLine = () => `המחירים בתוקף עד ${sh().validUntil ? esc(fmtDate(sh().validUntil)) : miss('תאריך')}. המחירים עשויים להשתנות. קובע המחיר שמופיע באתר ביום הרכישה, ושינוי לא חל על מי שכבר שילם.`;
+  const validLine = () => `המחירים בתוקף עד ${sh().validUntil ? esc(fmtDate(sh().validUntil)) : miss('תאריך')}, ולא ישתנו עד אז. אחרי התאריך הזה הם עשויים להשתנות. שינוי לא חל על מי שכבר שילם.`;
   const priceList = () => `<ul>${[['biz', 'רישום עסק, כרטיס רגיל'], ['promo', 'רישום עסק, נראות מוגברת'], ['ad', 'פרסומת באתר'], ['print', 'אלפון מודפס']].filter(([k]) => item(k).price).map(([k, l]) => `<li>${l}: <strong>${nis(item(k).price)}</strong> ${k === 'print' ? 'לעותק, כולל משלוח' : per(item(k).months)}</li>`).join('')}</ul>`;
   const sellerHtml = () => { const s = sh(); return `<ul><li>שם: ${val(s.seller, 'שם הגוף')}</li><li>מספר רישום: ${val(s.sellerId, 'מספר עמותה או עוסק')}</li><li>כתובת: ${val(s.address, 'כתובת')}</li><li>טלפון: ${s.phone ? `<a href="tel:${esc(dig(s.phone))}"><bdi>${esc(s.phone)}</bdi></a>` : miss('טלפון')}</li><li>מייל: ${mail() ? `<a href="mailto:${esc(mail())}"><bdi dir="ltr">${esc(mail())}</bdi></a>` : miss('מייל')}</li></ul>`; };
 
@@ -89,6 +89,7 @@
         <li>פרסומת באתר: תמונה בשטחי הפרסום, ${per(item('ad').months)}. גם פרסומת עולה רק אחרי אישור מנהל, ואם לא נאשר אותה, נחזיר את כל התשלום.</li>
         <li>אלפון מודפס: עותק לשימוש אישי, במשלוח לכתובת שמסרתם. ${val(item('print').supply, 'מתי שולחים')}</li></ul>
       <b>מחיר ותשלום</b>${priceList()}<p>המחירים מופיעים גם בעמוד <a href="#prices">המחירים</a>. ${vatLine()} ${validLine()} משלמים פעם אחת בכרטיס אשראי, בדף מאובטח של חברת התשלומים. פרטי האשראי לא נשמרים באלפון.</p>
+      <b>קוד קופון</b><p>מי שקיבל מאיתנו קוד קופון יכול להקליד אותו ברישום העסק, לפני השליחה. המחיר אחרי ההנחה מוצג לפני האישור. ההנחה חלה על רכישה אחת, אפשר להשתמש בקוד אחד בכל רכישה, ורק כל עוד הוא בתוקף. אם מבטלים, ההחזר ודמי הביטול מחושבים לפי הסכום ששולם בפועל.</p>
       <b>בלי חידוש אוטומטי</b><p>רישום עסק או פרסומת מסתיימים בסוף התקופה ששולמה. לא נחייב אתכם שוב בלי רכישה חדשה שלכם.</p>
       <b>אישור העסקה</b><p>אחרי שהתשלום מתקבל, נשלח אליכם מייל עם פרטי העסקה והדרכים לבטל אותה.</p>
       <b>ביטול רישום עסק או פרסומת</b><ul>
@@ -100,7 +101,7 @@
       <b>אזרח ותיק, אדם עם מוגבלות או עולה חדש</b><p>אם הרכישה כללה שיחה איתנו, גם בהודעות, אפשר לבטל תוך 4 חודשים, לפי התנאים שבחוק. ייתכן שנבקש תעודה מתאימה.</p>
       <b>איך מבטלים</b>${waysHtml()}
       <p>תנאים אלה לא גורעים מזכויות שהחוק נותן לכם.</p>
-      <p class="small muted">עודכן ב-27.12.2026</p></div></div>`;
+      <p class="small muted">עודכן ב-28.12.2026</p></div></div>`;
   }
 
   /* ---------- ביטול עסקה ---------- */
@@ -151,7 +152,7 @@
       <p class="muted" style="margin:0">מחזירים את הכסף באתר של חברת התשלומים, תוך 14 ימים מהבקשה. אחר כך מסמנים כאן שטופל. הסימון שולח מייל לקונה ומוחק את מספר הזהות.</p>
       <div class="tbl">${c.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b><div class="small muted">${esc(CK[x.kind] || '')} · ${esc(x.phone)} · <bdi>${esc(x.email)}</bdi>${x.id_number ? ` · זהות ${esc(x.id_number)}` : ''} · ${esc(fmtTime(x.created_at))}</div>${x.note ? `<p style="margin:6px 0 0">${esc(x.note)}</p>` : ''}</div>${x.status === 'new' ? `<span class="status wait">${ic('clock')}להחזיר עד ${esc(fmtDate(new Date(x.created_at).getTime() + 14 * 864e5))}</span>` : `<span class="status ok">${ic('check')}טופל</span>`}<div class="tacts">${x.status === 'new' ? askBtn('cancel:' + x.id, 'cancel-done', x.id, 'סימון שטופל', 'הכסף הוחזר, לסמן') : ''}</div></div>`).join('') || '<p class="muted">אין בקשות ביטול.</p>'}</div></section>
       <section class="card"><h2>רכישות של עסקים (${o.length})</h2><p class="muted" style="margin:0">בודקים שהתשלום הגיע לחברת התשלומים, ואז מאשרים כאן. האישור שולח לקונה מייל עם פרטי העסקה. את כרטיס העסק מאשרים בלשונית "עסקים".</p>
-      <div class="tbl">${o.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b> · ${esc(KIND[x.kind] || '')} · ${nis(x.amount)}<div class="small muted">${esc(x.phone)} · <bdi>${esc(x.email)}</bdi> · ${esc(fmtTime(x.created_at))}${x.until ? ` · בתוקף עד ${esc(fmtDate(x.until))}` : ''}</div></div>${stChip(x.status)}<div class="tacts">${x.status === 'new' ? askBtn('pay:' + x.id, 'paid', x.id, 'התשלום התקבל', 'כן, התקבל', 'primary') : ''}${x.status !== 'cancelled' ? askBtn('stop:' + x.id, 'stop', x.id, 'ביטול', 'לבטל את הרכישה') : ''}</div></div>`).join('') || '<p class="muted">עוד אין רכישות.</p>'}</div></section></div>`;
+      <div class="tbl">${o.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b> · ${esc(KIND[x.kind] || '')} · ${nis(x.amount)}${x.coupon ? ` <span class="small muted">במקום ${nis(x.full_amount)}, קופון <bdi>${esc(x.coupon)}</bdi></span>` : ''}<div class="small muted">${esc(x.phone)} · <bdi>${esc(x.email)}</bdi> · ${esc(fmtTime(x.created_at))}${x.until ? ` · בתוקף עד ${esc(fmtDate(x.until))}` : ''}</div></div>${stChip(x.status)}<div class="tacts">${x.status === 'new' ? askBtn('pay:' + x.id, 'paid', x.id, 'התשלום התקבל', 'כן, התקבל', 'primary') : ''}${x.status !== 'cancelled' ? askBtn('stop:' + x.id, 'stop', x.id, 'ביטול', 'לבטל את הרכישה') : ''}</div></div>`).join('') || '<p class="muted">עוד אין רכישות.</p>'}</div></section></div>`;
   }
   window.shopSettingsCard = sf => {
     const s = sf.shop || {}, m = sellerMissing(sf);
@@ -179,11 +180,84 @@
   };
   if (window.ADM_X) {
     const t0 = window.ADM_X.tabs;
-    window.ADM_X.tabs = d => { const n = (d.shopOrders || []).filter(x => x.status === 'new').length + (d.cancels || []).filter(x => x.status === 'new').length; return t0(d).concat([['shop', 'רכישות וביטולים' + (n ? ` (${n})` : '')]]); };
+    window.ADM_X.tabs = d => { const n = (d.shopOrders || []).filter(x => x.status === 'new').length + (d.cancels || []).filter(x => x.status === 'new').length; return t0(d).concat([['shop', 'רכישות וביטולים' + (n ? ` (${n})` : '')], ['coupons', 'קופונים']]); };
+    window.ADM_X.bodies.coupons = admCoupons;
     window.ADM_X.bodies.shop = admShop;
   }
 
+  /* ---------- קופונים: ברישום העסק ---------- */
+  const WHY = { bad: 'לא מצאנו קופון כזה. בדקו שהקוד הוקלד נכון.', ended: 'התוקף של הקופון הסתיים.', kind: 'הקופון לא מתאים למסלול שבחרתם.', mine: 'כבר השתמשתם בקופון הזה.', used: 'הקופון כבר נוצל עד הסוף.', tries: 'הוקלדו יותר מדי קודים. אפשר לנסות שוב מחר.' };
+  const cpNorm = v => String(v || '').replace(/[\s-]/g, '').toUpperCase();
+  // קופון שנבדק תקף רק למסלול ולמחיר שלפיהם נבדק
+  window.shopCoupon = (b, k) => { const c = b.cp; if (!c || c.kind !== k || !isOpen() || c.full !== item(k).price) return null; return { code: c.code, amount: c.amount, link: c.amount ? safeUrl(c.link) : '', html: `<s class="muted" aria-label="מחיר לפני הנחה">${nis(c.full)}</s> <b class="amt">${nis(c.amount)}</b> ${per(item(k).months)}` }; };
+  window.shopCouponBox = (b, k) => {
+    if (!isOpen() || !item(k).price) return ''; const c = window.shopCoupon(b, k);
+    if (c) return `<div class="note ok">${ic('check')}<div style="flex:1"><b>הקופון <bdi>${esc(c.code)}</bdi> הופעל.</b> חסכתם ${nis(item(k).price - c.amount)}.</div><button type="button" class="btn sm" data-sh-act="cp-off">הסרה</button></div>`;
+    return `<div class="f"><label for="b-coupon">קוד קופון <span class="hint">(לא חובה)</span></label><div style="display:flex;gap:8px"><input id="b-coupon" data-bcp maxlength="30" autocomplete="off" autocapitalize="characters" spellcheck="false" style="flex:1;min-width:0" value="${esc(b.cpText || '')}" ${b.cpErr ? 'aria-invalid="true"' : ''} aria-describedby="b-coupon-e"><button type="button" class="btn" data-sh-act="cp-on" ${b.cpBusy ? 'disabled' : ''}>${b.cpBusy ? 'בודק…' : 'הפעלה'}</button></div>${err(b.cpErr, 'b-coupon-e')}</div>`;
+  };
+  async function cpOn() {
+    const b = S.biz2, k = b.plan === 'promoted' ? 'promo' : 'biz', focus = () => { const x = document.getElementById('b-coupon'); if (x) x.focus(); };
+    if (b.cpBusy) return; if (cpNorm(b.cpText).length < 3) { b.cpErr = 'צריך להקליד את הקוד'; render(); focus(); return; }
+    b.cpBusy = true; b.cpErr = ''; render();
+    try { const r = await api.couponCheck(b.cpText, k); if (r.ok) { b.cp = r; b.cp.full = Number(r.full); b.cp.amount = Number(r.amount); toast('הקופון הופעל'); } else b.cpErr = WHY[r.why] || WHY.bad; } catch (e) { b.cpErr = api.friendly(e); }
+    b.cpBusy = false; render(); if (b.cpErr) focus();
+  }
+
+  /* ---------- קופונים: ניהול ---------- */
+  const EMPTY_K = () => ({ id: '', code: '', note: '', off_kind: 'pct', off_value: '', applies: 'all', until: '', max_uses: '', link_biz: '', link_promo: '', errors: {} });
+  let K = null;
+  const APP = { all: 'כרטיס רגיל ונראות מוגברת', biz: 'כרטיס רגיל בלבד', promo: 'נראות מוגברת בלבד' };
+  const todayIL = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+  const offTxt = c => c.off_kind === 'pct' ? (+c.off_value === 100 ? 'חינם' : `${+c.off_value}% הנחה`) : `${nis(c.off_value)} הנחה`;
+  const cpPrice = (c, k) => { const f = item(k).price; return Math.max(0, Math.round((c.off_kind === 'pct' ? f * (100 - c.off_value) / 100 : f - c.off_value) * 100) / 100); };
+  const kindsOf = c => ['biz', 'promo'].filter(k => (c.applies === 'all' || c.applies === k) && item(k).price);
+  const usedOf = (d, c) => (d.shopOrders || []).filter(o => o.coupon === c.code && o.status !== 'cancelled' && o.created_at >= c.created_at).length;
+  function cpPreview() { // המחיר שהלקוח ישלם
+    const v = +K.off_value; if (!(v > 0) || (K.off_kind === 'pct' && v > 100)) return 'כשתמלאו את ההנחה, יופיע כאן המחיר שהלקוח ישלם.';
+    return kindsOf(K).map(k => `${KIND[k]}: ${nis(cpPrice(K, k))} במקום ${nis(item(k).price)}`).join('<br>') || 'עוד לא נקבעו מחירים בהגדרות.';
+  }
+  function randCode() { const L = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', out = []; while (out.length < 8) crypto.getRandomValues(new Uint8Array(16)).forEach(x => { if (x < 248 && out.length < 8) out.push(L[x % 31]); }); return out.join(''); }
+  function admCoupons(d) {
+    if (!d.coupons) return `<div class="note wait">${ic('alert')}<div>הקופונים לא נטענו. לוחצים על "רענון נתונים" למטה.</div></div>`;
+    const row = c => {
+      const n = usedOf(d, c), over = c.until && c.until < todayIL(), full = c.max_uses && n >= c.max_uses, key = 'coupons:' + c.id, noLink = c.active && !over && !full ? kindsOf(c).filter(k => cpPrice(c, k) && !c['link_' + k]) : [];
+      return `<div class="trow biz"><div style="min-width:0;overflow-wrap:anywhere"><b><bdi style="font-size:18px;letter-spacing:.04em">${esc(c.code)}</bdi></b> · ${offTxt(c)}<div class="small muted">${APP[c.applies]} · ${c.until ? 'עד ' + esc(fmtDate(c.until + 'T12:00:00')) : 'בלי תאריך סיום'} · ${c.max_uses ? `נוצל ${n} מתוך ${c.max_uses}` : !n ? 'עוד לא נוצל' : n === 1 ? 'נוצל פעם אחת' : `נוצל ${n} פעמים`}</div>${c.note ? `<div class="small">${esc(c.note)}</div>` : ''}${noLink.length ? `<div class="small muted">חסר קישור לתשלום מוזל: ${noLink.map(k => KIND[k]).join(', ')}. בלעדיו מנהל יוצר קשר עם הלקוח.</div>` : ''}</div>
+        ${!c.active ? `<span class="status bad">${ic('x')}כבוי</span>` : over ? `<span class="status wait">${ic('clock')}פג תוקף</span>` : full ? `<span class="status wait">${ic('check')}נוצל עד הסוף</span>` : `<span class="status ok">${ic('check')}פעיל</span>`}
+        <div class="tacts"><button type="button" class="btn sm" data-sh-act="cp-copy" data-id="${esc(c.code)}">העתקת הקוד</button><button type="button" class="btn sm" data-sh-act="cp-edit" data-id="${c.id}">עריכה</button><button type="button" class="btn sm" data-sh-act="cp-toggle" data-id="${c.id}">${c.active ? 'כיבוי' : 'הפעלה'}</button>${delBtn(key)}</div></div>`;
+    };
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:24px">${K ? cpForm() : '<div><button type="button" class="btn primary" data-sh-act="cp-new">יצירת קופון</button></div>'}
+      <section class="card"><h2>הקופונים (${d.coupons.length})</h2><p class="small muted" style="margin:0">הלקוח מקליד את הקוד ברישום העסק. כל לקוח יכול להשתמש בכל קוד פעם אחת, וההנחה חלה על רכישה אחת.</p>
+      <div class="tbl">${d.coupons.map(row).join('') || '<p class="muted">עוד אין קופונים.</p>'}</div></section></div>`;
+  }
+  function cpForm() {
+    const e = K.errors, I = (k, label, attrs = '', hint = '') => `<div class="f"><label for="ck-${k}">${label}</label><input id="ck-${k}" data-ck="${k}" ${attrs} value="${esc(K[k])}" ${e[k] ? 'aria-invalid="true"' : ''} aria-describedby="ck-${k}-h ck-${k}-e">${hint ? `<span class="hint" id="ck-${k}-h">${hint}</span>` : ''}${err(e[k], `ck-${k}-e`)}</div>`;
+    const Sel = (k, label, opts) => `<div class="f"><label for="ck-${k}">${label}</label><select id="ck-${k}" data-ck="${k}">${opts.map(([v, l]) => `<option value="${v}" ${K[k] === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
+    const opt = ' <span class="hint">(לא חובה)</span>', url = 'type="url" dir="ltr" maxlength="500" placeholder="https://"';
+    return `<section class="card" aria-labelledby="ck-t"><h2 id="ck-t">${K.id ? 'עריכת הקופון ' + esc(K.code) : 'קופון חדש'}</h2>
+      ${K.id ? '' : `<div>${I('code', 'הקוד', 'maxlength="24" autocomplete="off" autocapitalize="characters" spellcheck="false"', 'אותיות ומספרים, מ-3 עד 20 תווים')}<button type="button" class="btn sm" data-sh-act="cp-rand" style="margin-top:8px">יצירת קוד אקראי</button></div>`}
+      <div class="two">${Sel('off_kind', 'סוג ההנחה', [['pct', 'באחוזים'], ['sum', 'סכום בשקלים']])}${I('off_value', K.off_kind === 'pct' ? 'כמה אחוזים' : 'כמה שקלים', 'inputmode="decimal" autocomplete="off"', K.off_kind === 'pct' ? '100 נותן רישום חינם' : '')}</div>
+      <div class="two">${Sel('applies', 'למה הקופון מתאים', Object.entries(APP))}${I('until', 'בתוקף עד' + opt, 'type="date"', 'היום הזה עדיין כלול')}</div>
+      <div class="note ok">${ic('check')}<div id="ck-pv" aria-live="polite">${cpPreview()}</div></div>
+      <div class="two">${I('max_uses', 'כמה פעמים אפשר להשתמש' + opt, 'inputmode="numeric" autocomplete="off"', 'ריק: בלי הגבלה')}${I('note', 'הערה בשבילכם' + opt, 'maxlength="80"', 'הלקוח לא רואה אותה')}</div>
+      <div class="two">${K.applies !== 'promo' ? I('link_biz', 'קישור לתשלום מוזל, כרטיס רגיל' + opt, url) : ''}${K.applies !== 'biz' ? I('link_promo', 'קישור לתשלום מוזל, נראות מוגברת' + opt, url) : ''}</div>
+      <p class="small muted" style="margin:0">קישור תשלום של חברת האשראי הוא בסכום קבוע, ולכן צריך קישור נפרד במחיר המוזל. בלי קישור הרכישה נרשמת עם ההנחה, ומנהל יוצר קשר עם הלקוח.</p>
+      <div class="actions"><button type="button" class="btn" data-sh-act="cp-close">ביטול</button><button type="button" class="btn primary" data-sh-act="cp-save">שמירה</button></div></section>`;
+  }
+  function cpSave() {
+    const er = {}, code = cpNorm(K.code), v = String(K.off_value).trim(), mx = String(K.max_uses).trim();
+    if (!K.id) { if (!/^[A-Z0-9א-ת]{3,20}$/.test(code)) er.code = 'צריך 3 עד 20 אותיות ומספרים, בלי סימנים'; else if (A().data.coupons.some(c => c.code === code)) er.code = 'כבר יש קופון עם הקוד הזה'; }
+    if (!/^\d{1,6}(\.\d{1,2})?$/.test(v) || !+v) er.off_value = 'צריך מספר גדול מאפס'; else if (K.off_kind === 'pct' && +v > 100) er.off_value = 'אי אפשר יותר מ-100 אחוז';
+    if (K.until && K.until < todayIL()) er.until = 'התאריך כבר עבר'; if (mx && (!/^\d{1,6}$/.test(mx) || +mx < 1 || +mx > 100000)) er.max_uses = 'צריך מספר שלם, או להשאיר ריק';
+    const L = {}; [['link_biz', 'promo'], ['link_promo', 'biz']].forEach(([k, no]) => { L[k] = K.applies === no ? '' : K[k].trim(); if (L[k] && !/^https:\/\/[^\s.]+\.\S+$/.test(L[k])) er[k] = 'הקישור צריך להתחיל ב-https://'; });
+    K.errors = er; if (Object.keys(er).length) { render(); const x = document.getElementById('ck-' + Object.keys(er)[0]); if (x) x.focus(); return; }
+    const row = { note: K.note.trim(), off_kind: K.off_kind, off_value: +v, applies: K.applies, until: K.until || null, max_uses: mx ? +mx : null, ...L }, id = K.id;
+    adminDo(async () => { if (id) await api.adminUpdate('coupons', id, row); else await api.adminInsert('coupons', { code, active: true, ...row }); K = null; }, id ? 'הקופון עודכן' : 'הקופון נוצר');
+  }
+
   /* ---------- אירועים ---------- */
+  document.addEventListener('input', e => { const t = e.target; if (t.dataset.bcp !== undefined) S.biz2.cpText = t.value; if (t.dataset.ck && K) { K[t.dataset.ck] = t.value; const p = document.getElementById('ck-pv'); if (p) p.innerHTML = cpPreview(); } });
+  document.addEventListener('change', e => { const k = e.target.dataset.ck; if (K && (k === 'off_kind' || k === 'applies')) { K[k] = e.target.value; render(); const x = document.getElementById('ck-' + k); if (x) x.focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'b-coupon') { e.preventDefault(); cpOn(); } });
   document.addEventListener('input', e => { const d = e.target.dataset; if (d.shc) C[d.shc] = e.target.value; });
   document.addEventListener('change', e => { if (e.target.dataset.sfchk === 'shop.open' && e.target.checked && A().setForm) setPath(A().setForm, 'shop.opened', true); });
   document.addEventListener('click', e => {
@@ -191,12 +265,21 @@
     const id = t.dataset.id;
     switch (t.dataset.shAct) {
       case 'cancel': cancel(); return;
+      case 'cp-on': cpOn(); return;
+      case 'cp-off': S.biz2.cp = null; S.biz2.cpText = ''; render(); return;
+      case 'cp-new': K = EMPTY_K(); render(); document.getElementById('ck-code').focus(); return;
+      case 'cp-close': K = null; render(); return;
+      case 'cp-rand': K.code = randCode(); K.errors.code = ''; render(); return;
+      case 'cp-save': cpSave(); return;
+      case 'cp-copy': navigator.clipboard.writeText(id).then(() => toast('הקוד הועתק'), () => toast('לא הצלחנו להעתיק')); return;
+      case 'cp-toggle': { const c = A().data.coupons.find(x => x.id === id); adminDo(() => api.adminUpdate('coupons', id, { active: !c.active }), c.active ? 'הקופון כובה' : 'הקופון הופעל'); return; }
+      case 'cp-edit': { const c = A().data.coupons.find(x => x.id === id); K = Object.assign(EMPTY_K(), c, { off_value: String(+c.off_value), until: c.until || '', max_uses: c.max_uses ? String(c.max_uses) : '', errors: {} }); render(); const x = document.getElementById('ck-off_value'); if (x) { x.focus(); x.scrollIntoView({ block: 'center' }); } return; }
       case 'paid': adminDo(() => api.adminUpdate('shop_orders', id, { status: 'paid' }), 'התשלום אושר'); return;
       case 'stop': adminDo(() => api.adminUpdate('shop_orders', id, { status: 'cancelled' }), 'הרכישה בוטלה'); return;
       case 'cancel-done': adminDo(() => api.adminUpdate('cancel_requests', id, { status: 'done' }), 'סומן שטופל'); return;
     }
   });
   window.addEventListener('hashchange', () => { if (C.done && location.hash !== '#cancel') C = EMPTY_C(); });
-  document.addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) C = EMPTY_C(); }, true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) { C = EMPTY_C(); K = null; } }, true);
   if (['#prices', '#terms', '#cancel'].includes(location.hash)) render(true);
 })();

@@ -33,7 +33,7 @@ const avColor = s => { const c = (s || '').charCodeAt(0) || 0; return 'c' + (c %
 const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 120, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
 // ברירות מחדל עד ש-shop.js נטען, כדי שהאתר יעבוד גם בלעדיו
 window.shopFoot = window.shopDrawer = window.shopPolicy = window.shopSettingsCard = () => '';
-window.shopOpen = window.shopOn = () => false; window.shopItem = () => ({}); window.shopNis = String; window.shopPrice = () => 'המחיר יימסר בהמשך'; window.SHOP_TERMS = '';
+window.shopOpen = window.shopOn = () => false; window.shopItem = () => ({}); window.shopNis = String; window.shopPrice = () => 'המחיר יימסר בהמשך'; window.SHOP_TERMS = ''; window.shopCoupon = () => null; window.shopCouponBox = () => '';
 const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, offers: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
 const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', trade: '', area: '', emergency: false, logo: null, errors: {}, agree: false, done: false, busy: false });
 
@@ -616,8 +616,8 @@ function vBusinesses() {
 }
 function vBusiness() {
   const b = S.biz2, e = b.errors, ST = S.settings;
-  const pk = b.plan === 'promoted' ? 'promo' : 'biz', pay = shopOn(pk) && b.ordered ? shopItem(pk).link : '';
-  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1 style="font-size:24px">הבקשה נשלחה</h1><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח. סכום לתשלום: ' + shopNis(shopItem(pk).price) + '. אחרי התשלום מנהל יבדוק ויאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.'}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}מעבר לתשלום מאובטח</a>` : ''}</div></div></div>`;
+  const pk = b.plan === 'promoted' ? 'promo' : 'biz', cp = shopCoupon(b, pk), pay = !b.ordered ? '' : cp ? cp.link : shopOn(pk) ? shopItem(pk).link : '', free = cp && b.ordered && !cp.amount;
+  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1 style="font-size:24px">הבקשה נשלחה</h1><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${free ? 'הקופון כיסה את כל המחיר, ואין צורך לשלם. מנהל האלפון יבדוק ויאשר את העסק.' : pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח. סכום לתשלום: ' + shopNis(cp ? cp.amount : shopItem(pk).price) + '. אחרי התשלום מנהל יבדוק ויאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.' + (cp && b.ordered ? ' ההנחה נרשמה, והסכום לתשלום הוא ' + shopNis(cp.amount) + '.' : cp ? ' הקופון לא נקלט. כדאי להזכיר אותו למנהל לפני התשלום.' : '')}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}מעבר לתשלום מאובטח</a>` : ''}</div></div></div>`;
   const plans = `<div class="plans" role="radiogroup" aria-label="מסלול">
     <label class="plan"><span class="tier">עסק בסיסי</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="basic" ${b.plan === 'basic' ? 'checked' : ''}><b style="font-size:18px">כרטיס רגיל</b></span><span>שם העסק, תחום, תיאור, טלפון וכתובת.</span><span class="price">${shopPrice('biz')}</span></label>
     <label class="plan"><span class="tier">עסק מקודם</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="promoted" ${b.plan === 'promoted' ? 'checked' : ''}><b style="font-size:18px">נראות מוגברת</b></span><span>כרטיס מודגש, לוגו ומיקומים ממומנים.</span><span class="price">${shopPrice('promo')}</span></label></div>`;
@@ -637,7 +637,7 @@ function vBusiness() {
   if (b.step === 1) body = `<div class="two"><div class="f"><label for="b-phone">טלפון</label><input id="b-phone" data-bbind="phone" inputmode="tel" maxlength="20" value="${esc(b.phone)}" aria-describedby="b-phone-e" ${e.phone ? 'aria-invalid="true"' : ''}>${err(e.phone, 'b-phone-e')}</div><div class="f"><label for="b-addr">כתובת</label><input id="b-addr" data-bbind="addr" maxlength="80" value="${esc(b.addr)}" aria-describedby="b-addr-h"><span class="hint" id="b-addr-h">אפשר להשאיר ריק אם השירות עד הבית</span></div></div>
     <div class="f"><label for="b-web">אתר העסק <span class="hint">(לא חובה)</span></label><input id="b-web" data-bbind="web" type="url" dir="ltr" inputmode="url" maxlength="200" placeholder="https://" value="${esc(b.web)}" aria-describedby="b-web-e" ${e.web ? 'aria-invalid="true"' : ''}>${err(e.web, 'b-web-e')}</div>
     <div class="actions"><button type="button" class="btn" data-bgo="0">חזרה</button><button type="button" class="btn primary" data-act="biz-next1">המשך</button></div>`;
-  if (b.step === 2) body = `<div class="summary"><div><span>מסלול</span><span>${b.plan === 'promoted' ? 'עסק מקודם' : 'עסק בסיסי'}</span></div><div><span>כלול</span><span>${b.plan === 'promoted' ? 'כרטיס מודגש, לוגו, מיקומים ממומנים' : 'כרטיס בחיפוש ובמדור העסקים'}</span></div><div><span>סך הכל לתשלום</span><span>${shopPrice(pk)}</span></div></div>
+  if (b.step === 2) body = `<div class="summary"><div><span>מסלול</span><span>${b.plan === 'promoted' ? 'עסק מקודם' : 'עסק בסיסי'}</span></div><div><span>כלול</span><span>${b.plan === 'promoted' ? 'כרטיס מודגש, לוגו, מיקומים ממומנים' : 'כרטיס בחיפוש ובמדור העסקים'}</span></div><div><span>סך הכל לתשלום</span><span>${cp ? cp.html : shopPrice(pk)}</span></div></div>${shopCouponBox(b, pk)}
     <div class="f"><label class="check"><input type="checkbox" id="b-agree" ${b.agree ? 'checked' : ''} aria-describedby="b-agree-e"><span><b>קראתי והבנתי את <a href="#privacy" target="_blank">מדיניות הפרטיות</a> ואת ${shopOpen() ? '<a href="#terms" target="_blank">תנאי הרכישה והביטול</a>' : 'תנאי הפרסום'}</b></span></label>${err(e.agree, 'b-agree-e')}</div>
     <div class="actions"><button type="button" class="btn" data-bgo="1">חזרה</button><button type="button" class="btn primary" data-act="to-pay" ${b.busy ? 'disabled' : ''}>${b.busy ? 'שולח…' : 'שליחה לאישור'}</button></div>`;
   return `<div class="wrap page"><h1 class="sr">רישום עסק באלפון</h1><div class="flow"><section class="card" aria-label="רישום עסק">${prog}<h2>${titles[b.step]}</h2>${body}</section><aside class="pv-col" aria-label="תצוגה מקדימה"><span class="cap">כך ייראה העסק באלפון</span><div id="bpv"></div></aside></div></div>`;
@@ -655,7 +655,9 @@ async function submitBiz() {
     const saved = await api.submitBusiness({ name: b.name.trim(), cat: b.cat, role: '', descr: b.desc.trim(), address: b.addr.trim(), phone: b.phone.trim(), web: b.web.trim(), plan: b.plan, trade: pro ? b.trade.trim() : '', area: pro ? b.area.trim() : '', emergency: pro && b.emergency }, b.plan === 'promoted' ? b.logo : null);
     const kind = b.plan === 'promoted' ? 'promo' : 'biz';
     // העסק כבר נשמר. אם רישום הרכישה נכשל, המנהל ייצור קשר ולא מוצג קישור לתשלום
-    if (shopOn(kind)) { try { await api.shopOrder({ kind, name: b.name.trim(), phone: b.phone.trim(), ref: saved.id, terms_version: SHOP_TERMS }); b.ordered = true; } catch (e) { } }
+    // הרכישה נרשמת גם כשעוד אין קישור לתשלום, כדי שהמנהל יראה את הסכום אחרי ההנחה
+    const cp = shopCoupon(b, kind);
+    if (shopOpen() && shopItem(kind).price) { try { await api.shopOrder({ kind, name: b.name.trim(), phone: b.phone.trim(), ref: saved.id, terms_version: SHOP_TERMS, ...(cp ? { coupon: cp.code } : {}) }); b.ordered = true; } catch (e) { } }
     b.done = true;
   } catch (e) { fail(e); }
   b.busy = false; render(true);
@@ -703,8 +705,8 @@ async function adminReload() {
   try {
     const d = await api.adminLoad();
     // שלב 2: גמ"חים, בתי כנסת ומספרים חשובים. אם אחת הרשימות לא נטענת, השאר ממשיכות לעבוד
-    const [g, s, n, r, q, m, so, cr] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests'), api.familyEmails(), api.adminList('shop_orders'), api.adminList('cancel_requests')]);
-    d.shopOrders = so.status === 'fulfilled' ? so.value : []; d.cancels = cr.status === 'fulfilled' ? cr.value : [];
+    const [g, s, n, r, q, m, so, cr, cu] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests'), api.familyEmails(), api.adminList('shop_orders'), api.adminList('cancel_requests'), api.adminList('coupons')]);
+    d.shopOrders = so.status === 'fulfilled' ? so.value : []; d.cancels = cr.status === 'fulfilled' ? cr.value : []; d.coupons = cu.status === 'fulfilled' ? cu.value : null;
     d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : []; d.famreqs = q.status === 'fulfilled' ? q.value : null; d.emails = m.status === 'fulfilled' ? (m.value || {}) : null;
     A().data = d;
     if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings)));
