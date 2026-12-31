@@ -35,6 +35,9 @@
     if (/mail_text_bad/.test(m)) return 'צריך למלא נושא ותוכן, ולא ארוך מדי.';
     if (/shop_closed/.test(m)) return 'המכירה סגורה כרגע. אפשר לנסות שוב מאוחר יותר.';
     if (/coupon_bad/.test(m)) return 'הקופון כבר לא זמין.';
+    if (/pay_not_ready/.test(m)) return 'התשלום באתר עוד לא פעיל. מנהל האלפון ייצור איתכם קשר.';
+    if (/pay_down/.test(m)) return 'חברת הסליקה לא עונה כרגע. לא חויבתם. נסו שוב בעוד כמה דקות.';
+    if (/pay_refused/.test(m)) return 'לא הצלחנו לפתוח את דף התשלום. לא חויבתם. כתבו לנו ונעזור.';
     if (/order_closed/.test(m)) return 'אי אפשר לשנות את הרכישה הזו. רעננו את הנתונים.';
     if (/user_not_found/.test(m)) return 'לא מצאנו משתמש עם המייל הזה. הוא צריך להיכנס לאתר פעם אחת קודם.';
     if (/request_handled/.test(m)) return 'הבקשה הזו כבר טופלה. רעננו את הנתונים.';
@@ -124,7 +127,12 @@
       },
       submitPrintOrder: row => ok(sb.from('print_orders').insert(row)),
       // שלב 11: רכישות וביטולים
-      shopOrder: row => ok(sb.from('shop_orders').insert(row)),
+      shopOrder: row => ok(sb.from('shop_orders').insert(row).select('id').single()),
+      // שלב 19: דף התשלום של חברת הסליקה
+      payStart: id => rpc('pay_start', { p_order: id }),
+      payVerify: q => rpc('pay_verify', { p_query: q }),
+      payCheck: () => rpc('pay_check'),
+      async myOrders() { const s = await session(); if (!s || s.user.is_anonymous) return []; return ok(sb.from('shop_orders').select('id,kind,name,amount,status,created_at').eq('user_id', s.user.id).order('created_at', { ascending: false }).limit(20)); },
       couponCheck: (code, kind) => rpc('coupon_check', { p_code: code, p_kind: kind }),
       cancelRequest: row => ok(sb.from('cancel_requests').insert(row)),
 
@@ -312,7 +320,11 @@
       },
       async submitPrintOrder(row) { D.orders.unshift(Object.assign({ id: uid(), status: 'new', created_at: now() }, row)); return wait(true, 400); },
 
-      async shopOrder(row) { const s = D.settings, pr = row.kind === 'sub' ? s.subPrice : row.kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice; D.shopOrders.unshift(Object.assign({ id: uid(), status: 'new', email: 'demo@example.com', amount: parseFloat(pr) || 0, full_amount: parseFloat(pr) || 0, until: null, created_at: now() }, row, D.cpOk && row.coupon === D.cpOk.code ? { amount: D.cpOk.amount } : {})); return wait(true, 300); },
+      async shopOrder(row) { const s = D.settings, pr = row.kind === 'sub' ? s.subPrice : row.kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice; D.shopOrders.unshift(Object.assign({ id: uid(), status: 'new', email: 'demo@example.com', amount: parseFloat(pr) || 0, full_amount: parseFloat(pr) || 0, until: null, created_at: now() }, row, D.cpOk && row.coupon === D.cpOk.code ? { amount: D.cpOk.amount } : {})); return wait({ id: D.shopOrders[0].id }, 300); },
+      async payStart(id) { const o = D.shopOrders.find(x => x.id === id); return wait(location.origin + location.pathname + '?Id=1&CCode=0&Amount=' + o.amount + '&ACode=1&Order=1&Sign=demo', 300); },
+      async payVerify(q) { return wait(/Sign=demo/.test(q) ? { state: 'ok', amount: +(/Amount=([\d.]+)/.exec(q) || [0, 0])[1], until: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10) } : { state: (/Sign=(\w+)/.exec(q) || [0, 'bad'])[1] }, 300); },
+      async payCheck() { return wait(D.payCheck || { ok: false, why: 'missing', missing: ['hyp_masof', 'hyp_key', 'hyp_passp'] }, 200); },
+      async myOrders() { return wait(me.real ? D.shopOrders : [], 80); },
       async couponCheck(code, kind) {
         const k = code.replace(/[\s-]/g, '').toUpperCase(), c = D.coupons.find(x => x.code === k), s = D.settings, full = parseFloat(kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice) || 0, used = D.shopOrders.filter(o => o.coupon === k && o.status !== 'cancelled').length;
         const why = !c || !c.active ? 'bad' : c.until && c.until < now().slice(0, 10) ? 'ended' : c.applies !== 'all' && c.applies !== kind ? 'kind' : c.max_uses && used >= c.max_uses ? 'used' : '';

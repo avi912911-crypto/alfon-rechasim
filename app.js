@@ -34,7 +34,7 @@ const avColor = s => { const c = (s || '').charCodeAt(0) || 0; return 'c' + (c %
 const DEF_SETTINGS = { adSeconds: 8, heroSeconds: 120, printReq: { enabled: false, price: '', payLink: '', shipMsg: '' }, bizPrice: '', bizPayLink: '', subPrice: '', subLink: '', contactEmail: '' };
 // ברירות מחדל עד ש-shop.js נטען, כדי שהאתר יעבוד גם בלעדיו
 window.shopFoot = window.shopDrawer = window.shopPolicy = window.shopSettingsCard = () => '';
-window.shopOpen = window.shopOn = () => false; window.shopItem = () => ({}); window.shopNis = String; window.shopPrice = () => 'המחיר יימסר בהמשך'; window.SHOP_TERMS = ''; window.shopCoupon = () => null; window.shopCouponBox = () => '';
+window.shopOpen = window.shopOn = () => false; window.shopItem = () => ({}); window.shopNis = String; window.shopPrice = () => 'המחיר יימסר בהמשך'; window.SHOP_TERMS = ''; window.shopCoupon = () => null; window.shopCouponBox = () => ''; window.shopHyp = () => false;
 const EMPTY_REG = () => ({ step: -1, editId: null, last: '', first: '', street: '', manualStreet: false, num: '', home: '', m1: '', m1n: '', m2: '', m2n: '', fax: '', email: '', vis: { addr: 'p', home: 'm', m1: 'm', m2: 'm', fax: 'm', email: 'm' }, print: true, printPhone: true, agree: false, updates: false, offers: false, errors: {}, showPv: false, done: false, busy: false, pendingAgain: false });
 const EMPTY_BIZ = () => ({ step: -1, plan: 'basic', name: '', cat: 'pro', desc: '', phone: '', addr: '', web: '', trade: '', area: '', emergency: false, logo: null, errors: {}, agree: false, done: false, busy: false });
 
@@ -616,8 +616,8 @@ function vBusinesses() {
 }
 function vBusiness() {
   const b = S.biz2, e = b.errors, ST = S.settings;
-  const pk = b.plan === 'promoted' ? 'promo' : 'biz', cp = shopCoupon(b, pk), pay = !b.ordered ? '' : cp ? cp.link : shopOn(pk) ? shopItem(pk).link : '', free = cp && b.ordered && !cp.amount;
-  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1 style="font-size:24px">הבקשה נשלחה</h1><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${free ? 'הקופון כיסה את כל המחיר, ואין צורך לשלם. מנהל האלפון יבדוק ויאשר את העסק.' : pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח. סכום לתשלום: ' + shopNis(cp ? cp.amount : shopItem(pk).price) + '. אחרי התשלום מנהל יבדוק ויאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.' + (cp && b.ordered ? ' ההנחה נרשמה, והסכום לתשלום הוא ' + shopNis(cp.amount) + '.' : cp ? ' הקופון לא נקלט. כדאי להזכיר אותו למנהל לפני התשלום.' : '')}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}מעבר לתשלום מאובטח</a>` : ''}</div></div></div>`;
+  const pk = b.plan === 'promoted' ? 'promo' : 'biz', cp = shopCoupon(b, pk), free = cp && b.ordered && !cp.amount, hyp = shopHyp() && b.orderId, pay = !b.ordered || free ? '' : hyp ? 'hyp' : cp ? cp.link : shopOn(pk) ? shopItem(pk).link : '';
+  if (b.done) return `<div class="wrap page" style="max-width:720px"><div class="card"><h1 style="font-size:24px">הבקשה נשלחה</h1><div class="note wait">${ic('clock')}<div><b>העסק ממתין לאישור מנהל.</b><br>${free ? 'הקופון כיסה את כל המחיר, ואין צורך לשלם. מנהל האלפון יבדוק ויאשר את העסק.' : pay ? 'כדי שהעסק יעלה לאוויר, צריך להשלים את התשלום בדף המאובטח. סכום לתשלום: ' + shopNis(cp ? cp.amount : shopItem(pk).price) + '. אחרי התשלום מנהל יבדוק ויאשר את העסק.' : 'מנהל האלפון ייצור איתכם קשר לגבי התשלום והאישור.' + (cp && b.ordered ? ' ההנחה נרשמה, והסכום לתשלום הוא ' + shopNis(cp.amount) + '.' : cp ? ' הקופון לא נקלט. כדאי להזכיר אותו למנהל לפני התשלום.' : '')}</div></div><div class="actions"><a class="btn" href="#businesses">לעסקים</a>${pay === 'hyp' ? `<button type="button" class="btn primary" data-sh-act="pay" data-id="${esc(b.orderId)}">${ic('lock')}מעבר לתשלום מאובטח</button>` : pay ? `<a class="btn primary" href="${esc(pay)}" target="_blank" rel="noopener">${ic('lock')}מעבר לתשלום מאובטח</a>` : ''}</div></div></div>`;
   const plans = `<div class="plans" role="radiogroup" aria-label="מסלול">
     <label class="plan"><span class="tier">עסק בסיסי</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="basic" ${b.plan === 'basic' ? 'checked' : ''}><b style="font-size:18px">כרטיס רגיל</b></span><span>שם העסק, תחום, תיאור, טלפון וכתובת.</span><span class="price">${shopPrice('biz')}</span></label>
     <label class="plan"><span class="tier">עסק מקודם</span><span style="display:flex;gap:8px;align-items:center"><input type="radio" name="plan" value="promoted" ${b.plan === 'promoted' ? 'checked' : ''}><b style="font-size:18px">נראות מוגברת</b></span><span>כרטיס מודגש, לוגו ומיקומים ממומנים.</span><span class="price">${shopPrice('promo')}</span></label></div>`;
@@ -657,7 +657,7 @@ async function submitBiz() {
     // העסק כבר נשמר. אם רישום הרכישה נכשל, המנהל ייצור קשר ולא מוצג קישור לתשלום
     // הרכישה נרשמת גם כשעוד אין קישור לתשלום, כדי שהמנהל יראה את הסכום אחרי ההנחה
     const cp = shopCoupon(b, kind);
-    if (shopOpen() && shopItem(kind).price) { try { await api.shopOrder({ kind, name: b.name.trim(), phone: b.phone.trim(), ref: saved.id, terms_version: SHOP_TERMS, ...(cp ? { coupon: cp.code } : {}) }); b.ordered = true; } catch (e) { } }
+    if (shopOpen() && shopItem(kind).price) { try { const od = await api.shopOrder({ kind, name: b.name.trim(), phone: b.phone.trim(), ref: saved.id, terms_version: SHOP_TERMS, ...(cp ? { coupon: cp.code } : {}) }); b.ordered = true; b.orderId = od && od.id; } catch (e) { } }
     b.done = true;
   } catch (e) { fail(e); }
   b.busy = false; render(true);

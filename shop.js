@@ -32,14 +32,15 @@
   const shown = () => isOpen() || preview();
   // אחרי שהמכירה נפתחה פעם אחת, התנאים והביטול נשארים זמינים לקונים גם אם היא נסגרת
   const after = () => shown() || !!(sh().opened && sh().seller && sh().address && sh().phone && mail());
-  const on = k => { const i = item(k); return isOpen() && !!(i.price && i.link && i.supply); };
+  const hyp = (s = sh()) => s.hyp === true;
+  const on = k => { const i = item(k); return isOpen() && !!(i.price && (i.link || (hyp() && k !== 'print')) && i.supply); };
   // מה חסר לכל מוצר כדי שיוצג למכירה
   function notReady(st = S.settings) {
     const s = st.shop || {}, P = st.printReq || {}, need = a => a.filter(x => !x[0]).map(x => x[1]);
-    return [['עסק, כרטיס רגיל', need([[num(st.bizPrice), 'מחיר'], [safeUrl(st.bizPayLink), 'קישור לתשלום'], [s.supplyBiz, 'תוך כמה זמן מעלים']])], ['עסק, נראות מוגברת', need([[num(s.promoPrice), 'מחיר'], [safeUrl(s.promoLink), 'קישור לתשלום'], [s.supplyBiz, 'תוך כמה זמן מעלים']])], ['אלפון מודפס', P.enabled ? need([[num(P.price), 'מחיר'], [safeUrl(P.payLink), 'קישור לתשלום'], [P.shipMsg, 'מתי שולחים']]) : ['פתיחת ההזמנות בלשונית "אלפון מודפס"']]].filter(x => x[1].length);
+    return [['עסק, כרטיס רגיל', need([[num(st.bizPrice), 'מחיר'], [hyp(s) || safeUrl(st.bizPayLink), 'קישור לתשלום'], [s.supplyBiz, 'תוך כמה זמן מעלים']])], ['עסק, נראות מוגברת', need([[num(s.promoPrice), 'מחיר'], [hyp(s) || safeUrl(s.promoLink), 'קישור לתשלום'], [s.supplyBiz, 'תוך כמה זמן מעלים']])], ['אלפון מודפס', P.enabled ? need([[num(P.price), 'מחיר'], [safeUrl(P.payLink), 'קישור לתשלום'], [P.shipMsg, 'מתי שולחים']]) : ['פתיחת ההזמנות בלשונית "אלפון מודפס"']]].filter(x => x[1].length);
   }
   const readyHtml = st => { const l = notReady(st); return l.length ? `<div class="note wait">${ic('alert')}<div><b>מוצרים שעוד אי אפשר לשלם עליהם באתר, ומה חסר:</b><ul style="margin:6px 0 0;padding-inline-start:20px">${l.map(([n, m]) => `<li>${n}: ${m.join(', ')}</li>`).join('')}</ul></div></div>` : `<div class="note ok">${ic('check')}<div>כל המוצרים מוכנים למכירה.</div></div>`; };
-  window.shopOn = on; window.shopItem = item; window.shopOpen = isOpen; window.shopNis = nis; window.SHOP_TERMS = TERMS_VERSION;
+  window.shopOn = on; window.shopItem = item; window.shopOpen = isOpen; window.shopHyp = () => isOpen() && hyp(); window.shopNis = nis; window.SHOP_TERMS = TERMS_VERSION;
   window.shopPrice = k => { const i = item(k); return i.price && isOpen() ? `<b class="amt">${nis(i.price)}</b> ${per(i.months)}` : 'המחיר יימסר בהמשך'; };
 
   const draft = () => isOpen() || !preview() ? '' : `<div class="note wait" style="margin-bottom:24px">${ic('eye')}<div><b>טיוטה. רק מנהלים רואים את העמוד הזה.</b><br>${sellerMissing().length ? 'הפרטים שחסרים מסומנים. ממלאים אותם בניהול, בלשונית "הגדרות".' : expired() ? 'תוקף המחירים עבר. מעדכנים אותו בניהול, בלשונית "הגדרות".' : 'כל פרטי המוכר מלאים. פותחים את המכירה בניהול, בלשונית "הגדרות".'}</div></div>`;
@@ -137,11 +138,61 @@
   /* ---------- קישורים בכל עמוד, ובעמוד הבית גם דרכי הביטול ---------- */
   window.shopFoot = () => after() ? (shown() ? '<span aria-hidden="true">·</span><a href="#prices">מחירים</a>' : '') + '<span aria-hidden="true">·</span><a href="#terms">תנאי רכישה</a><span aria-hidden="true">·</span><a href="#cancel"><b>ביטול עסקה</b></a>' : '';
   window.shopDrawer = item => after() ? (shown() ? item('#prices', 'cart', 'מחירים', ['#E3F0FA', '#1768A5']) : '') + item('#cancel', 'x', 'ביטול עסקה', ['#E3F0FA', '#1768A5']) : '';
-  window.shopPolicy = () => after() ? `<b>רכישות וביטולים</b><p>כשקונים באתר נשמרים השם, הטלפון, המייל, המוצר, הסכום ומועד אישור התנאים, כדי לספק את השירות ולתעד את העסקה. בבקשת ביטול נשמר גם מספר זהות, כי החוק דורש אותו. הוא נמחק כשמנהל מסמן שהבקשה טופלה.</p>` : '';
+  window.shopPolicy = () => after() ? `<b>רכישות וביטולים</b><p>כשקונים באתר נשמרים השם, הטלפון, המייל, המוצר, הסכום ומועד אישור התנאים, כדי לספק את השירות ולתעד את העסקה. בבקשת ביטול נשמר גם מספר זהות, כי החוק דורש אותו. הוא נמחק כשמנהל מסמן שהבקשה טופלה.${hyp() ? ' כשעוברים לתשלום, השם, הטלפון, המייל והסכום נשלחים לחברת הסליקה כדי לפתוח את דף התשלום ולהפיק חשבונית. פרטי האשראי נמסרים רק לה.' : ''}</p>` : '';
   const home0 = VIEWS.home;
   VIEWS.home = () => home0() + (after() ? `<div class="wrap"><section class="card cancel-strip" aria-label="ביטול עסקה"><div><h2>קניתם באתר ורוצים לבטל?</h2><p>שולחים שם ומספר זהות באחת הדרכים: בטופס, במייל ${mail() ? `<a href="mailto:${esc(mail())}"><bdi dir="ltr">${esc(mail())}</bdi></a>` : miss('מייל')}, בטלפון ${sh().phone ? `<a href="tel:${esc(dig(sh().phone))}"><bdi>${esc(sh().phone)}</bdi></a>` : miss('טלפון')} או בדואר רשום אל ${val(sh().address, 'כתובת')}.</p></div><a class="btn" href="#cancel">ביטול עסקה</a></section></div>` : '');
-  Object.assign(VIEWS, { prices: vPrices, terms: vTerms, cancel: vCancel });
-  Object.assign(NAVKEY, { prices: '', terms: '', cancel: '' });
+  /* ---------- תשלום בדף של חברת הסליקה ---------- */
+  let payBusy = false, myO = null, myFor = '';
+  async function payGo(id) {
+    if (payBusy) return; payBusy = true; toast('פותחים את דף התשלום…');
+    try {
+      const u = await api.payStart(id); if (!String(u).startsWith('https://pay.hyp.co.il/p/?') && api.live) throw new Error('pay_refused');
+      location.href = u;
+    } catch (e) { fail(e); }
+    setTimeout(() => { payBusy = false; }, 1500);
+  }
+  window.addEventListener('pageshow', e => { if (e.persisted) { payBusy = false; myO = null; } });
+  // ביציאה מהאזור האישי הרשימה נשכחת, כדי שבכניסה הבאה תיטען מחדש
+  window.addEventListener('hashchange', () => { if (location.hash !== '#me') myO = null; });
+  // תשלום שהתחיל ולא הושלם מחכה באזור האישי
+  const me0 = VIEWS.me;
+  VIEWS.me = () => {
+    if (!S.me.real || !window.shopHyp()) return me0();
+    const who = S.me.userId || S.me.email;
+    if (myO === null || myFor !== who) { myO = []; myFor = who; api.myOrders().then(r => { myO = r || []; if (myO.length && S.view === 'me') render(); }).catch(() => { }); }
+    const l = myO.filter(o => o.status === 'new' && +o.amount > 0 && Date.now() - new Date(o.created_at) < 6.5 * 864e5);
+    return (l.length ? `<div class="wrap page" style="max-width:820px;padding-bottom:0"><section class="card" aria-labelledby="po-t"><h2 id="po-t">ממתין לתשלום</h2><div class="tbl">${l.map(o => `<div class="trow"><div><b>${esc(o.name)}</b><div class="small muted">${esc(KIND[o.kind] || '')} · ${nis(o.amount)} · ${esc(fmtDate(o.created_at))}</div></div><span></span><div class="tacts"><button type="button" class="btn primary sm" data-sh-act="pay" data-id="${esc(o.id)}">${ic('lock')}לתשלום</button></div></div>`).join('')}</div><p class="small muted" style="margin:0">כבר שילמתם? האישור יכול להתעכב כמה דקות. אם הוא לא הגיע, כתבו לנו לפני שמשלמים שוב.</p></section></div>` : '') + me0();
+  };
+  // חזרה מדף התשלום: הפרטים שבכתובת נבדקים בשרת, ונמחקים מהכתובת
+  const PKEY = 'alfon-pay'; let PR = null;
+  const isPay = q => ['Id', 'CCode', 'Order', 'Sign'].every(k => new RegExp('[?&]' + k + '=').test(q));
+  if (isPay(location.search)) { try { sessionStorage.setItem(PKEY, location.search.slice(1)); } catch (e) { } PR = { q: location.search.slice(1), state: 'busy' }; history.replaceState(null, '', location.pathname + '#paid'); }
+  else { try { const q = sessionStorage.getItem(PKEY); if (q) PR = { q, state: 'login' }; } catch (e) { } }
+  async function payDone() {
+    if (!PR || PR.run) return; PR.run = true; PR.state = 'busy'; render();
+    try { const r = await api.payVerify(PR.q); Object.assign(PR, r); } catch (e) { PR.state = 'retry'; PR.msg = api.friendly(e); }
+    PR.run = false; if (!['retry', 'login'].includes(PR.state)) { try { sessionStorage.removeItem(PKEY); } catch (e) { } myO = null; }
+    render(true);
+  }
+  function vPaid() {
+    const box = (h, cls, i, b, t, btns) => `<div class="wrap page" style="max-width:720px"><div class="card"><h1 style="font-size:24px">${h}</h1><div class="note ${cls}" role="status">${ic(i)}<div><b>${b}</b>${t ? '<br>' + t : ''}</div></div>${btns ? `<div class="actions" style="justify-content:flex-start">${btns}</div>` : ''}</div></div>`;
+    const me = '<a class="btn" href="#me">לאזור שלי</a>', homeB = '<a class="btn" href="#home">לעמוד הבית</a>', ask = mail() ? ` אפשר לכתוב אלינו: <a href="mailto:${esc(mail())}"><bdi dir="ltr">${esc(mail())}</bdi></a>` : '';
+    if (!PR) return box('תשלום', 'wait', 'clock', 'אין כאן תשלום לבדיקה.', '', me + homeB);
+    switch (PR.state) {
+      case 'busy': return box('בודקים את התשלום', 'wait', 'clock', 'עוד רגע…', 'לא סוגרים את הדף.', '');
+      case 'ok': return box('התשלום התקבל', 'ok', 'check', `תודה! קיבלנו ${nis(PR.amount || 0)}.`, `${PR.until ? 'הרישום בתוקף עד ' + esc(fmtDate(PR.until)) + '. ' : ''}פרטי העסקה נשלחים אליכם במייל. העסק עולה לאתר אחרי אישור מנהל.`, '<a class="btn primary" href="#businesses">לעסקים</a>' + homeB);
+      case 'review': return box('התשלום התקבל', 'wait', 'clock', 'התשלום נרשם, ומנהל צריך לבדוק אותו.', 'לא צריך לשלם שוב. נחזור אליכם.' + ask, homeB);
+      case 'failed': return box('התשלום לא הושלם', 'wait', 'alert', 'חברת הסליקה לא אישרה את התשלום.', 'אפשר לנסות שוב מהאזור האישי.' + ask, '<a class="btn primary" href="#me">לאזור שלי</a>' + homeB);
+      case 'login': return `<div class="wrap page" style="max-width:560px"><h1 style="font-size:24px">נשאר לאמת את התשלום</h1><p class="muted">נכנסים עם המייל שאיתו נרשמתם, ואנחנו משלימים את הרישום. לא צריך לשלם שוב.</p>${loginBox('כניסה', 'נשלח אליכם קוד למייל.')}</div>`;
+      case 'retry': return box('הבדיקה לא הושלמה', 'wait', 'alert', 'לא הצלחנו לבדוק את התשלום כרגע.', esc(PR.msg || '') + ' לא צריך לשלם שוב.' + ask, '<button type="button" class="btn primary" data-sh-act="pay-again">בדיקה חוזרת</button>' + homeB);
+      default: return box('לא הצלחנו לאמת את התשלום', 'wait', 'alert', 'אם חויבתם, לא משלמים שוב.', 'מנהל יבדוק מול חברת הסליקה.' + ask, me + homeB);
+    }
+  }
+  Object.assign(VIEWS, { prices: vPrices, terms: vTerms, cancel: vCancel, paid: vPaid });
+  Object.assign(NAVKEY, { prices: '', terms: '', cancel: '', paid: '' });
+  if (PR && location.hash === '#paid') setTimeout(async () => { try { await api.init(); } catch (e) { } await payDone(); }, 0);
+  // אחרי כניסה מתוך עמוד האימות, הבדיקה ממשיכה לבד
+  setInterval(() => { if (PR && PR.state === 'login' && S.view === 'paid' && S.me.real && !PR.run) payDone(); }, 1500);
 
   /* ---------- ניהול ---------- */
   const KIND = { biz: 'עסק רגיל', promo: 'עסק בנראות מוגברת', print: 'אלפון מודפס' };
@@ -151,8 +202,17 @@
     return `<div style="display:grid;gap:24px"><section class="card"><h2>בקשות ביטול (${c.filter(x => x.status === 'new').length} ממתינות)</h2>
       <p class="muted" style="margin:0">מחזירים את הכסף באתר של חברת התשלומים, תוך 14 ימים מהבקשה. אחר כך מסמנים כאן שטופל. הסימון שולח מייל לקונה ומוחק את מספר הזהות.</p>
       <div class="tbl">${c.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b><div class="small muted">${esc(CK[x.kind] || '')} · ${esc(x.phone)} · <bdi>${esc(x.email)}</bdi>${x.id_number ? ` · זהות ${esc(x.id_number)}` : ''} · ${esc(fmtTime(x.created_at))}</div>${x.note ? `<p style="margin:6px 0 0">${esc(x.note)}</p>` : ''}</div>${x.status === 'new' ? `<span class="status wait">${ic('clock')}להחזיר עד ${esc(fmtDate(new Date(x.created_at).getTime() + 14 * 864e5))}</span>` : `<span class="status ok">${ic('check')}טופל</span>`}<div class="tacts">${x.status === 'new' ? askBtn('cancel:' + x.id, 'cancel-done', x.id, 'סימון שטופל', 'הכסף הוחזר, לסמן') : ''}</div></div>`).join('') || '<p class="muted">אין בקשות ביטול.</p>'}</div></section>
-      <section class="card"><h2>רכישות של עסקים (${o.length})</h2><p class="muted" style="margin:0">בודקים שהתשלום הגיע לחברת התשלומים, ואז מאשרים כאן. האישור שולח לקונה מייל עם פרטי העסקה. את כרטיס העסק מאשרים בלשונית "עסקים".</p>
+      <section class="card"><h2>רכישות של עסקים (${o.length})</h2><p class="muted" style="margin:0">${hyp() ? 'תשלום שהושלם באתר מאושר כאן לבד. אם רכישה נשארה "חדשה" והתשלום מופיע בחברת התשלומים, מאשרים ידנית.' : 'בודקים שהתשלום הגיע לחברת התשלומים, ואז מאשרים כאן.'} האישור שולח לקונה מייל עם פרטי העסקה. את כרטיס העסק מאשרים בלשונית "עסקים".</p>
       <div class="tbl">${o.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b> · ${esc(KIND[x.kind] || '')} · ${nis(x.amount)}${x.coupon ? ` <span class="small muted">במקום ${nis(x.full_amount)}, קופון <bdi>${esc(x.coupon)}</bdi></span>` : ''}<div class="small muted">${esc(x.phone)} · <bdi>${esc(x.email)}</bdi> · ${esc(fmtTime(x.created_at))}${x.until ? ` · בתוקף עד ${esc(fmtDate(x.until))}` : ''}</div></div>${stChip(x.status)}<div class="tacts">${x.status === 'new' ? askBtn('pay:' + x.id, 'paid', x.id, 'התשלום התקבל', 'כן, התקבל', 'primary') : ''}${x.status !== 'cancelled' ? askBtn('stop:' + x.id, 'stop', x.id, 'ביטול', 'לבטל את הרכישה') : ''}</div></div>`).join('') || '<p class="muted">עוד אין רכישות.</p>'}</div></section></div>`;
+  }
+  let payChk = null;
+  const MISS = { hyp_masof: 'מספר המסוף', hyp_key: 'מפתח החיבור', hyp_passp: 'סיסמת החיבור' };
+  async function payCheck() {
+    try {
+      const r = await api.payCheck();
+      payChk = r.ok ? ['ok', '<b>החיבור תקין.</b> אפשר לסמן את התשלום הישיר ולשמור.'] : ['wait', r.why === 'missing' ? 'עוד חסרים בכספת של מסד הנתונים: ' + r.missing.map(k => `${MISS[k]} (<bdi>${esc(k)}</bdi>)`).join(', ') + '.' : r.why === 'masof' ? 'מספר המסוף צריך להיות בן 10 ספרות.' : r.why === 'down' ? 'חברת הסליקה לא עונה כרגע. אפשר לנסות שוב.' : `חברת הסליקה דחתה את פרטי החיבור${r.code ? ', קוד ' + esc(r.code) : ''}. כדאי לבדוק שהועתקו במלואם.`];
+    } catch (e) { payChk = ['wait', esc(api.friendly(e))]; }
+    render();
   }
   window.shopSettingsCard = sf => {
     const s = sf.shop || {}, m = sellerMissing(sf);
@@ -166,9 +226,12 @@
       <div class="two">${T('shop.address', 'כתובת למכתבים ולהחזרות', s.address, 'maxlength="120"')}${T('shop.phone', 'טלפון לביטולים', s.phone, 'maxlength="20" inputmode="tel"')}</div>
       <div class="two">${T('contactEmail', 'המייל של האלפון', sf.contactEmail, 'type="email" dir="ltr"', 'גם לפניות בנושא פרטיות ופרסום')}${Sel('shop.vat', 'מע"מ', s.vat, [['', 'עוד לא נקבע'], ['incl', 'המחיר כולל מע"מ'], ['none', 'לא נוסף מע"מ']])}</div>
       ${T('shop.validUntil', 'המחירים בתוקף עד', s.validUntil, 'type="date"', 'אחרי התאריך המכירה נסגרת לבד, עד שמעדכנים')}
+      <h3 style="margin:0">תשלום בכרטיס אשראי</h3>
+      <label class="check"><input type="checkbox" data-sfchk="shop.hyp" ${s.hyp ? 'checked' : ''}><span><b>תשלום ישיר דרך "הייפ"</b><br><span class="small muted">האתר פותח דף תשלום בסכום הנכון, כולל קופונים, ומאשר את הרכישה לבד. לא צריך קישורים.</span></span></label>
+      <div><button type="button" class="btn sm" data-sh-act="pay-check">בדיקת החיבור</button> <span class="small muted">הבדיקה לא מחייבת אף אחד.</span></div>${payChk ? `<div class="note ${payChk[0]}" role="status">${ic(payChk[0] === 'ok' ? 'check' : 'alert')}<div>${payChk[1]}</div></div>` : ''}
       <h3 style="margin:0">רישום עסק</h3>
-      <div class="two">${T('bizPrice', 'מחיר כרטיס רגיל', sf.bizPrice, money)}${T('bizPayLink', 'קישור לתשלום', sf.bizPayLink, url)}</div>
-      <div class="two">${T('shop.promoPrice', 'מחיר נראות מוגברת', s.promoPrice, money)}${T('shop.promoLink', 'קישור לתשלום', s.promoLink, url)}</div>
+      <div class="two">${T('bizPrice', 'מחיר כרטיס רגיל', sf.bizPrice, money)}${hyp(s) ? '' : T('bizPayLink', 'קישור לתשלום', sf.bizPayLink, url)}</div>
+      <div class="two">${T('shop.promoPrice', 'מחיר נראות מוגברת', s.promoPrice, money)}${hyp(s) ? '' : T('shop.promoLink', 'קישור לתשלום', s.promoLink, url)}</div>
       <div class="two">${Sel('shop.bizMonths', 'תקופה', s.bizMonths || 12, months)}${T('shop.supplyBiz', 'תוך כמה זמן מעלים', s.supplyBiz, 'maxlength="80" placeholder="למשל: תוך 2 ימי עסקים"', /^\s*\d+\s*$/.test(s.supplyBiz || '') ? 'כתוב כאן רק מספר. כדאי להוסיף ימים או שעות' : '')}</div>
       <h3 style="margin:0">פרסומת באתר</h3>
       <div class="two">${T('shop.adPrice', 'מחיר פרסומת', adPrice(s), money)}${Sel('shop.adMonths', 'תקופה', s.adMonths, [['', 'כמו רישום עסק'], ...months])}</div>
@@ -220,7 +283,7 @@
   function admCoupons(d) {
     if (!d.coupons) return `<div class="note wait">${ic('alert')}<div>הקופונים לא נטענו. לוחצים על "רענון נתונים" למטה.</div></div>`;
     const row = c => {
-      const n = usedOf(d, c), over = c.until && c.until < todayIL(), full = c.max_uses && n >= c.max_uses, key = 'coupons:' + c.id, noLink = c.active && !over && !full ? kindsOf(c).filter(k => cpPrice(c, k) && !c['link_' + k]) : [];
+      const n = usedOf(d, c), over = c.until && c.until < todayIL(), full = c.max_uses && n >= c.max_uses, key = 'coupons:' + c.id, noLink = c.active && !over && !full && !hyp() ? kindsOf(c).filter(k => cpPrice(c, k) && !c['link_' + k]) : [];
       return `<div class="trow biz"><div style="min-width:0;overflow-wrap:anywhere"><b><bdi style="font-size:18px;letter-spacing:.04em">${esc(c.code)}</bdi></b> · ${offTxt(c)}<div class="small muted">${APP[c.applies]} · ${c.until ? 'עד ' + esc(fmtDate(c.until + 'T12:00:00')) : 'בלי תאריך סיום'} · ${c.max_uses ? `נוצל ${n} מתוך ${c.max_uses}` : !n ? 'עוד לא נוצל' : n === 1 ? 'נוצל פעם אחת' : `נוצל ${n} פעמים`}</div>${c.note ? `<div class="small">${esc(c.note)}</div>` : ''}${noLink.length ? `<div class="small muted">חסר קישור לתשלום מוזל: ${noLink.map(k => KIND[k]).join(', ')}. בלעדיו מנהל יוצר קשר עם הלקוח.</div>` : ''}</div>
         ${!c.active ? `<span class="status bad">${ic('x')}כבוי</span>` : over ? `<span class="status wait">${ic('clock')}פג תוקף</span>` : full ? `<span class="status wait">${ic('check')}נוצל עד הסוף</span>` : `<span class="status ok">${ic('check')}פעיל</span>`}
         <div class="tacts"><button type="button" class="btn sm" data-sh-act="cp-copy" data-id="${esc(c.code)}">העתקת הקוד</button><button type="button" class="btn sm" data-sh-act="cp-edit" data-id="${c.id}">עריכה</button><button type="button" class="btn sm" data-sh-act="cp-toggle" data-id="${c.id}">${c.active ? 'כיבוי' : 'הפעלה'}</button>${delBtn(key)}</div></div>`;
@@ -239,8 +302,8 @@
       <div class="two">${Sel('applies', 'למה הקופון מתאים', Object.entries(APP))}${I('until', 'בתוקף עד' + opt, 'type="date"', 'היום הזה עדיין כלול')}</div>
       <div class="note ok">${ic('check')}<div id="ck-pv" aria-live="polite">${cpPreview()}</div></div>
       <div class="two">${I('max_uses', 'כמה פעמים אפשר להשתמש' + opt, 'inputmode="numeric" autocomplete="off"', 'ריק: בלי הגבלה')}${I('note', 'הערה בשבילכם' + opt, 'maxlength="80"', 'הלקוח לא רואה אותה')}</div>
-      <div class="two">${K.applies !== 'promo' ? I('link_biz', 'קישור לתשלום מוזל, כרטיס רגיל' + opt, url) : ''}${K.applies !== 'biz' ? I('link_promo', 'קישור לתשלום מוזל, נראות מוגברת' + opt, url) : ''}</div>
-      <p class="small muted" style="margin:0">קישור תשלום של חברת האשראי הוא בסכום קבוע, ולכן צריך קישור נפרד במחיר המוזל. בלי קישור הרכישה נרשמת עם ההנחה, ומנהל יוצר קשר עם הלקוח.</p>
+      ${hyp() ? '' : `<div class="two">${K.applies !== 'promo' ? I('link_biz', 'קישור לתשלום מוזל, כרטיס רגיל' + opt, url) : ''}${K.applies !== 'biz' ? I('link_promo', 'קישור לתשלום מוזל, נראות מוגברת' + opt, url) : ''}</div>
+      <p class="small muted" style="margin:0">קישור תשלום של חברת האשראי הוא בסכום קבוע, ולכן צריך קישור נפרד במחיר המוזל. בלי קישור הרכישה נרשמת עם ההנחה, ומנהל יוצר קשר עם הלקוח.</p>`}
       <div class="actions"><button type="button" class="btn" data-sh-act="cp-close">ביטול</button><button type="button" class="btn primary" data-sh-act="cp-save">שמירה</button></div></section>`;
   }
   function cpSave() {
@@ -265,6 +328,9 @@
     const id = t.dataset.id;
     switch (t.dataset.shAct) {
       case 'cancel': cancel(); return;
+      case 'pay': payGo(id); return;
+      case 'pay-again': payDone(); return;
+      case 'pay-check': payCheck(); return;
       case 'cp-on': cpOn(); return;
       case 'cp-off': S.biz2.cp = null; S.biz2.cpText = ''; render(); return;
       case 'cp-new': K = EMPTY_K(); render(); document.getElementById('ck-code').focus(); return;
@@ -280,6 +346,6 @@
     }
   });
   window.addEventListener('hashchange', () => { if (C.done && location.hash !== '#cancel') C = EMPTY_C(); });
-  document.addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) { C = EMPTY_C(); K = null; } }, true);
-  if (['#prices', '#terms', '#cancel'].includes(location.hash)) render(true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) { C = EMPTY_C(); K = null; myO = null; payChk = null; } }, true);
+  if (['#prices', '#terms', '#cancel', '#paid'].includes(location.hash)) render(true);
 })();
