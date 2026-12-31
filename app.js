@@ -724,9 +724,9 @@ async function adminReload() {
   try {
     const d = await api.adminLoad();
     // שלב 2: גמ"חים, בתי כנסת ומספרים חשובים. אם אחת הרשימות לא נטענת, השאר ממשיכות לעבוד
-    const [g, s, n, r, q, m, so, cr, cu, sti, smg] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests'), api.familyEmails(), api.adminList('shop_orders'), api.adminList('cancel_requests'), api.adminList('coupons'), api.adminList('shul_times'), api.adminList('site_messages')]);
+    const [g, s, n, r, q, m, so, cr, cu, sti, smg, tib, tml] = await Promise.allSettled([api.adminList('gmachim'), api.adminList('synagogues'), api.adminList('important_numbers', 'sort'), api.adminList('reports'), api.adminList('family_requests'), api.familyEmails(), api.adminList('shop_orders'), api.adminList('cancel_requests'), api.adminList('coupons'), api.adminList('shul_times'), api.adminList('site_messages'), api.timesInbox(), api.timesMail()]);
     d.shopOrders = so.status === 'fulfilled' ? so.value : []; d.cancels = cr.status === 'fulfilled' ? cr.value : []; d.coupons = cu.status === 'fulfilled' ? cu.value : null;
-    d.shulTimes = sti.status === 'fulfilled' ? sti.value : []; d.messages = smg.status === 'fulfilled' ? smg.value : [];
+    d.shulTimes = sti.status === 'fulfilled' ? sti.value : []; d.messages = smg.status === 'fulfilled' ? smg.value : []; d.timesInbox = tib.status === 'fulfilled' ? tib.value : []; d.timesMail = tml.status === 'fulfilled' ? tml.value : null;
     d.gmachim = g.status === 'fulfilled' ? g.value : []; d.synagogues = s.status === 'fulfilled' ? s.value : []; d.numbers = n.status === 'fulfilled' ? n.value : []; d.reports = r.status === 'fulfilled' ? r.value : []; d.famreqs = q.status === 'fulfilled' ? q.value : null; d.emails = m.status === 'fulfilled' ? (m.value || {}) : null;
     A().data = d;
     if (!A().setForm) A().setForm = JSON.parse(JSON.stringify(Object.assign({}, DEF_SETTINGS, S.settings)));

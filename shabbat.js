@@ -4,7 +4,7 @@
   const MYK = 'alfon_my_shul', SEENK = 'alfon_msg_seen';
   const H = window.M24 = { rows: [], msgs: [], loaded: false, mode: '', view: 's', slot: '', day: '', fresh: null, f: null, paste: '', open: false, mf: null, askSend: false, busy: false };
   const SLOTS = {
-    shabbat: [['fm', 'מנחה ערב שבת'], ['fe', 'מעריב ליל שבת'], ['sh', 'שחרית שבת'], ['sm', 'מנחה שבת'], ['me', 'מעריב מוצאי שבת']],
+    shabbat: [['fs', 'שחרית ערב שבת'], ['fm', 'מנחה ערב שבת'], ['fe', 'מעריב ליל שבת'], ['sh', 'שחרית שבת'], ['sm', 'מנחה שבת'], ['me', 'מעריב מוצאי שבת']],
     week: [['sh', 'שחרית'], ['sh25', 'שחרית שני וחמישי'], ['shf', 'שחרית שישי'], ['mi', 'מנחה'], ['ma', 'מעריב']]
   };
   const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
@@ -24,14 +24,30 @@
   const leap = y => (7 * y + 1) % 19 < 7;
   const newYear = y => { const mo = Math.floor((235 * y - 234) / 19), pt = 12084 + 13753 * mo; let d = 29 * mo + Math.floor(pt / 25920); if ((3 * (d + 1)) % 7 < 3) d++; return d; };
   const roshH = y => { const a = newYear(y - 1), b = newYear(y), c = newYear(y + 1); return b + (c - b === 356 ? 2 : b - a === 382 ? 1 : 0); };
+  const absOf = s => Math.round((D(s) - Date.UTC(2026, 8, 12, 12)) / 864e5) + roshH(5787); // א׳ בתשרי תשפ"ז
+  const yearOf = n => { let y = 5787; while (roshH(y + 1) <= n) y++; while (roshH(y) > n) y--; return y; };
+  const months = y => { const k = (roshH(y + 1) - roshH(y)) % 10; return [['תשרי', 30], ['חשוון', k === 5 ? 30 : 29], ['כסלו', k === 3 ? 29 : 30], ['טבת', 29], ['שבט', 30], ...(leap(y) ? [['אדר א׳', 30], ['אדר ב׳', 29]] : [['אדר', 29]]), ['ניסן', 30], ['אייר', 29], ['סיוון', 30], ['תמוז', 29], ['אב', 30], ['אלול', 29]]; };
   function heb(s) {
-    const n = Math.round((D(s) - Date.UTC(2026, 8, 12, 12)) / 864e5) + roshH(5787); let y = 5787; // א׳ בתשרי תשפ"ז
-    while (roshH(y + 1) <= n) y++; while (roshH(y) > n) y--;
-    const len = roshH(y + 1) - roshH(y), k = len % 10; let d = n - roshH(y);
-    const M = [['תשרי', 30], ['חשוון', k === 5 ? 30 : 29], ['כסלו', k === 3 ? 29 : 30], ['טבת', 29], ['שבט', 30], ...(leap(y) ? [['אדר א׳', 30], ['אדר ב׳', 29]] : [['אדר', 29]]), ['ניסן', 30], ['אייר', 29], ['סיוון', 30], ['תמוז', 29], ['אב', 30], ['אלול', 29]];
-    for (const [m, l] of M) { if (d < l) return `${gem(d + 1)} ב${m} ${gem(y)}`; d -= l; } return '';
+    const n = absOf(s), y = yearOf(n); let d = n - roshH(y);
+    for (const [m, l] of months(y)) { if (d < l) return `${gem(d + 1)} ב${m} ${gem(y)}`; d -= l; } return '';
   }
   window.hebDate = heb; // לבדיקות
+  const PARSHIYOT = 'בראשית,נח,לך לך,וירא,חיי שרה,תולדות,ויצא,וישלח,וישב,מקץ,ויגש,ויחי,שמות,וארא,בא,בשלח,יתרו,משפטים,תרומה,תצוה,כי תשא,ויקהל,פקודי,ויקרא,צו,שמיני,תזריע,מצורע,אחרי מות,קדושים,אמור,בהר,בחוקותי,במדבר,נשא,בהעלותך,שלח,קרח,חקת,בלק,פנחס,מטות,מסעי,דברים,ואתחנן,עקב,ראה,שופטים,כי תצא,כי תבוא,נצבים,וילך,האזינו'.split(',');
+  // איזו פרשה קוראים בכל שבת, לפי הסדר בארץ ישראל. בשבת של חג אין שם פרשה
+  const cycles = {};
+  function cycle(y) {
+    if (cycles[y]) return cycles[y];
+    const at = (m, d) => { let n = roshH(y); for (const [x, l] of months(y)) { if (x === m) return n + d - 1; n += l; } }, sat = n => n + ((roshH(5787) - n) % 7 + 7) % 7; // א׳ בתשרי תשפ"ז היה שבת
+    const o = {}, range = (a, b, no = []) => { const r = []; for (let n = sat(a); n <= b; n += 7) if (!no.includes(n)) r.push(n); return r; };
+    const lay = (days, from, to, order) => { let need = to - from + 1 - days.length; const j = new Set(order.filter(i => i >= from && i < to && need-- > 0)); let i = from; days.forEach(n => { o[n] = j.has(i) ? PARSHIYOT[i] + ' ' + PARSHIYOT[i + 1] : PARSHIYOT[i]; i += j.has(i) ? 2 : 1; }); return i === to + 1; };
+    const lp = leap(y), pes = at('ניסן', 15), av = at('אב', 9), nx = roshH(y + 1), s1 = range(roshH(y) + 22, pes - 1), end = lp ? s1.length - 1 : 24;
+    const s2 = range(pes + 7, av, [at('סיוון', 6)]), s3 = range(av + 1, nx - 1), s4 = range(nx + 2, nx + 13, [nx + 9]);
+    let ok = lay(s1, 0, end, lp ? [] : [21]) && lay(s2, end + 1, 43, lp ? [41] : [26, 28, 41, 31]) && lay(s3, 44, 50, []);
+    if (s4.length === 1) { o[s3[s3.length - 1]] = 'נצבים וילך'; o[s4[0]] = 'האזינו'; } else if (s4.length === 2) { o[s4[0]] = 'וילך'; o[s4[1]] = 'האזינו'; } else ok = false;
+    o.ok = ok; return cycles[y] = o;
+  }
+  const calParasha = s => { const n = absOf(s), y = yearOf(n); return cycle(y)[n] || cycle(y - 1)[n] || ''; };
+  window.parashaOf = calParasha; window.parashaCycle = cycle; // לבדיקות
   const greg = s => D(s).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const mode = () => H.mode || (dow(today()) >= 4 ? 'shabbat' : 'week');
   const dayOf = m => m === 'shabbat' ? satOf(today()) : sunOf(today());
@@ -47,23 +63,26 @@
   const shuls = () => (window.M2.sh || []).filter(s => s.kind !== 'horaa');
   const rowOf = (id, k, day) => H.rows.find(r => r.shul_id === id && r.kind === k && r.day === day);
   const mine = () => { const id = get(MYK, ''), l = shuls(); return l.find(s => s.id === id) || null; };
+  // שעה יכולה לבוא עם מקום: "6:20 בית המדרש"
+  const hOf = t => t.split(' ')[0], pOf = t => t.split(' ').slice(1).join(' ');
   // השעות נשמרות כמו שהגבאי כתב. למיון בלבד: מנחה ומעריב הם תמיד אחרי הצהריים
-  const toMin = (k, t) => { let [h, m] = t.split(':').map(Number); if (!/^sh/.test(k) && h < 11) h += 12; return h * 60 + m; };
-  const hr = t => `<span class="sb-hr"><bdi dir="ltr">${esc(t)}</bdi></span>`;
+  const toMin = (k, t) => { let [h, m] = hOf(t).split(':').map(Number); if (!/^(sh|fs)/.test(k) && h < 11) h += 12; return h * 60 + m; };
+  const hr = t => `<span class="sb-hr ${pOf(t) ? 'pl' : ''}"><bdi dir="ltr">${esc(hOf(t))}</bdi>${pOf(t) ? `<small>${esc(pOf(t))}</small>` : ''}</span>`;
+  const hList = a => a.map(x => `<bdi dir="ltr">${esc(hOf(x))}</bdi>${pOf(x) ? ` (${esc(pOf(x))})` : ''}`).join(', ');
   const hrs = a => `<span class="sb-hrs">${a.map(hr).join('')}</span>`;
   const txt = t => esc(t).replace(/\d{1,2}:\d{2}/g, x => `<bdi dir="ltr">${x}</bdi>`);
   const lines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
 
   /* ---------- ציור הראש ---------- */
   const stick = (x, d) => `<g transform="translate(${x} 0)"><circle class="sb-glow" cy="34" r="54" fill="url(#sb-g)" style="animation-delay:${d}s"/><g class="sb-fl" style="animation-delay:${d}s"><path d="M0 8c9 11 12 18 12 25a12 12 0 0 1-24 0c0-7 3-14 12-25z" fill="#FFB347"/><path d="M0 22c5 6 6 10 6 13a6 6 0 0 1-12 0c0-3 1-7 6-13z" fill="#FFF3CF"/></g><path d="M0 45v6" stroke="#5b4630" stroke-width="2"/><path d="M-8 51H8v44H-8z" fill="#FFF7E6"/><path d="M-8 51h6v44h-6z" fill="#fff"/><path d="M-13 95h26l-3 8h-20zM-5 103H5l2 12-4 10 5 14H-8l5-14-4-10zM-20 147c0-6 9-8 20-8s20 2 20 8z" fill="#E0B04F"/><path d="M-5 103h3l-1 36h-5l5-14-4-10z" fill="#F5D287"/></g>`;
-  const STARS = [[8, 14], [19, 44], [31, 20], [44, 10], [66, 24], [78, 12], [88, 40], [95, 18], [12, 62], [84, 66]].map(([x, y]) => `<i style="left:${x}%;top:${y}%"></i>`).join('');
-  const parasha = day => { const r = H.rows.find(x => x.kind === 'shabbat' && x.day === day && x.title); return r ? r.title : ''; };
+  const parasha = day => { const r = H.rows.find(x => x.kind === 'shabbat' && x.day === day && x.title); return r ? r.title : calParasha(day); };
   function head(m, day) {
     if (m === 'week') return `<div class="sb-top wk"><div class="sb-t"><h1>השבוע ברכסים</h1><p>זמני התפילות לימי החול הקרובים</p></div><svg class="sb-hills" viewBox="0 0 390 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40C70 12 140 26 200 16s130-8 190 10v46H0z" fill="#9CC9A4"/><path d="M0 54c90-22 180-10 250-18s100 0 140 6v30H0z" fill="#6FAE80"/></svg></div>`;
     const p = parasha(day);
-    return `<div class="sb-top"><div class="sb-st" aria-hidden="true">${STARS}</div><div class="sb-t"><h1>שבת שלום</h1><p>${p ? `פרשת ${esc(p)} · ` : ''}${esc(heb(day))}</p></div>
-      <svg class="sb-hills" viewBox="0 0 390 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C60 4 110 16 160 8s90-6 140 6 70 8 90 2v60H0z" fill="#0A1838"/><path d="M0 50c70-22 130-14 200-24s130-4 190 6v40H0z" fill="#081230"/></svg>
-      <svg class="sb-cand" viewBox="0 0 200 150" aria-hidden="true"><defs><radialGradient id="sb-g"><stop stop-color="#FFD27A" stop-opacity=".75"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient></defs>${stick(65, 0)}${stick(135, .7)}</svg></div>`;
+    // הכניסה לרכסים בשקיעה. בטלפון הנרות מתחת לכיתוב שעל הקיר, ובמסך רחב משני צדדיו
+    const one = d => `<svg class="sb-cand" viewBox="-54 -20 108 170" aria-hidden="true">${stick(0, d)}</svg>`;
+    return `<div class="sb-top ph"><div class="sb-t"><h1>שבת שלום</h1><p>${p ? `פרשת ${esc(p)} · ` : ''}${esc(heb(day))}</p></div>
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><radialGradient id="sb-g"><stop stop-color="#FFD27A" stop-opacity=".75"/><stop offset="1" stop-color="#FFD27A" stop-opacity="0"/></radialGradient></defs></svg><div class="sb-cands">${one(0)}${one(.7)}</div></div>`;
   }
 
   /* ---------- לפי בית כנסת ---------- */
@@ -85,9 +104,9 @@
     const r = rowOf(s.id, m, day), nx = nextOf(s, m, day);
     const fixed = m === 'shabbat' ? s.times_shabbat : s.times_week;
     if (!r) return `<div class="empty">${ic('clock')}<b>${m === 'shabbat' ? 'עוד לא עודכן לשבת הזו' : 'עוד לא עודכן לשבוע הזה'}</b><span class="muted">${m === 'shabbat' ? 'הזמנים יופיעו כאן אחרי שהגבאי ישלח אותם. לא מוצגים כאן זמנים של שבת קודמת.' : 'הזמנים יופיעו כאן אחרי שהגבאי ישלח אותם.'}</span></div>${fixed ? `<section class="sb-news blue"><h3>${ic('shul')}זמנים קבועים מכרטיס בית הכנסת</h3><ul>${lines(fixed).map(x => `<li>${txt(x)}</li>`).join('')}</ul><p class="small muted">כדאי לוודא מול הגבאי.</p></section>` : ''}`;
-    const t = r.times, nb = nx ? `<div class="sb-next"><div><small>התפילה הבאה ב${esc(s.name)}</small><b>${nx.l}</b></div><bdi dir="ltr">${esc(nx.x)}</bdi></div>` : '';
+    const t = r.times, nb = nx ? `<div class="sb-next"><div><small>התפילה הבאה ב${esc(s.name)}</small><b>${nx.l}${pOf(nx.x) ? `<span class="sb-np">${esc(pOf(nx.x))}</span>` : ''}</b></div><bdi dir="ltr">${esc(hOf(nx.x))}</bdi></div>` : '';
     let main;
-    if (m === 'shabbat') main = block('candle', 'ערב שבת', ln('מנחה', t.fm) + spk(r) + ln('מעריב', t.fe)) + block('sun', 'שבת בבוקר', ln('שחרית', t.sh)) + block('challah', 'שבת אחר הצהריים', ln('מנחה', t.sm)) + block('cup', 'מוצאי שבת', ln('מעריב', t.me));
+    if (m === 'shabbat') main = block('candle', 'ערב שבת', ln('שחרית', t.fs) + ln('מנחה', t.fm) + spk(r) + ln('מעריב', t.fe)) + block('sun', 'שבת בבוקר', ln('שחרית', t.sh)) + block('challah', 'שבת אחר הצהריים', ln('מנחה', t.sm)) + block('cup', 'מוצאי שבת', ln('מעריב', t.me));
     else {
       const w = H.day || (today() < day ? day : today()), d = dow(w), IC = { sh: 'sun', mi: 'book', ma: 'candle' };
       main = `<div class="sb-days" role="group" aria-label="יום בשבוע">${['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי'].map((l, i) => `<button type="button" id="sb-d${i}" data-sbday="${add(day, i)}" aria-pressed="${d === i}" aria-label="יום ${l}">${'אבגדהו'[i]}׳<small>${esc(greg(add(day, i)))}</small></button>`).join('')}</div>` +
@@ -109,8 +128,8 @@
     const cur = sl.some(x => x[0] === H.slot) ? H.slot : up ? up.k : sl[0][0], list = L.filter(x => x.k === cur).sort((a, b) => a.m - b.m);
     const sp = m === 'shabbat' ? shuls().map(s => [s, rowOf(s.id, m, day)]).filter(x => x[1] && x[1].speaker) : [];
     const my = get(MYK, '');
-    return `<div class="chips" role="group" aria-label="איזו תפילה">${sl.map(([k, l]) => `<button type="button" class="chip" id="sb-s-${k}" data-sbslot="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>
-      <div class="sb-list" aria-live="polite">${list.map(x => `<div class="sb-mn ${past(x) ? 'past' : ''}"><bdi class="h" dir="ltr">${esc(x.x)}</bdi><div><b>${esc(x.s.name)}</b>${x.s.address || x.s.hood ? `<small>${esc(x.s.address || x.s.hood)}</small>` : ''}</div>${x.s.id === my ? `<span class="sb-my">${ic('star')}<span class="sr">בית הכנסת שלי</span></span>` : ''}</div>`).join('') || `<div class="empty">${ic('clock')}<b>עוד אין זמנים לתפילה הזו</b><span class="muted">הרשימה מתמלאת כשהגבאים שולחים את הזמנים.</span></div>`}</div>
+    return `<div class="chips" role="group" aria-label="איזו תפילה">${sl.filter(([k]) => k !== 'fs' || L.some(x => x.k === 'fs')).map(([k, l]) => `<button type="button" class="chip" id="sb-s-${k}" data-sbslot="${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div>
+      <div class="sb-list" aria-live="polite">${list.map(x => `<div class="sb-mn ${past(x) ? 'past' : ''}"><bdi class="h" dir="ltr">${esc(hOf(x.x))}</bdi><div><b>${esc(x.s.name)}</b>${pOf(x.x) || x.s.address || x.s.hood ? `<small>${esc([pOf(x.x), x.s.address || x.s.hood].filter(Boolean).join(' · '))}</small>` : ''}</div>${x.s.id === my ? `<span class="sb-my">${ic('star')}<span class="sr">בית הכנסת שלי</span></span>` : ''}</div>`).join('') || `<div class="empty">${ic('clock')}<b>עוד אין זמנים לתפילה הזו</b><span class="muted">הרשימה מתמלאת כשהגבאים שולחים את הזמנים.</span></div>`}</div>
       ${sp.length ? `<h2 class="sb-h2">מי דורש השבת</h2><div class="sb-list">${sp.map(([s, r]) => `<div class="sb-mn"><span class="sb-ico sm" aria-hidden="true">${ic('mic')}</span><div><b>${esc(r.speaker)}</b><small>${esc(s.name)}, בין קבלת שבת למעריב${r.topic ? ' · ' + esc(r.topic) : ''}</small></div></div>`).join('')}</div>` : ''}`;
   }
 
@@ -130,16 +149,16 @@
   /* ---------- הדפסה ושיתוף ---------- */
   function current() { const m = mode(), day = dayOf(m), L = shuls().slice().sort((a, b) => (!!rowOf(b.id, m, day) - !!rowOf(a.id, m, day)) || a.name.localeCompare(b.name, 'he')), s = mine() || L[0]; return { m, day, s, r: s && rowOf(s.id, m, day) }; }
   const headTxt = c => c.m === 'shabbat' ? `זמני שבת${parasha(c.day) ? ' פרשת ' + parasha(c.day) : ''}, ${heb(c.day)}` : `זמני התפילות לשבוע של ${greg(c.day)}`;
-  const slotLines = c => SLOTS[c.m].filter(([k]) => (c.r.times[k] || []).length).map(([k, l]) => [l, c.r.times[k].join(', ')]);
+  const slotLines = c => SLOTS[c.m].filter(([k]) => (c.r.times[k] || []).length).map(([k, l]) => [l, c.r.times[k]]), tList = a => a.map(x => hOf(x) + (pOf(x) ? ` (${pOf(x)})` : '')).join(', ');
   function printPage() {
     const c = current(); if (!c.r) return;
     const sec = (t, x) => lines(x).length ? `<h2>${t}</h2>${lines(x).map(l => `<p>${txt(l)}</p>`).join('')}` : '';
-    document.getElementById('print-area').innerHTML = `<div class="sbp"><h1>${esc(c.s.name)}</h1><div class="pm">${esc(headTxt(c))}</div>${slotLines(c).map(([l, v]) => `<div class="pr"><span>${l}</span><bdi dir="ltr">${esc(v)}</bdi></div>`).join('')}${c.r.speaker ? `<h2>בין קבלת שבת למעריב</h2><p>ידרוש: ${esc(c.r.speaker)}${c.r.topic ? ', בנושא ' + esc(c.r.topic) : ''}</p>` : ''}${sec('שיעורים', c.r.shiurim)}${sec('הודעות', c.r.notes)}<div class="pw">מתוך אלפון רכסים. הזמנים לפי מה שמסר הגבאי.</div></div>`;
+    document.getElementById('print-area').innerHTML = `<div class="sbp"><h1>${esc(c.s.name)}</h1><div class="pm">${esc(headTxt(c))}</div>${slotLines(c).map(([l, v]) => `<div class="pr"><span>${l}</span><span class="pv">${hList(v)}</span></div>`).join('')}${c.r.speaker ? `<h2>בין קבלת שבת למעריב</h2><p>ידרוש: ${esc(c.r.speaker)}${c.r.topic ? ', בנושא ' + esc(c.r.topic) : ''}</p>` : ''}${sec('שיעורים', c.r.shiurim)}${sec('הודעות', c.r.notes)}<div class="pw">מתוך אלפון רכסים. הזמנים לפי מה שמסר הגבאי.</div></div>`;
     document.body.classList.add('allow-print'); window.print(); document.body.classList.remove('allow-print');
   }
   async function share() {
     const c = current(); if (!c.r) return;
-    const text = [c.s.name, headTxt(c), '', ...slotLines(c).map(([l, v]) => `${l}: ${v}`), c.r.speaker ? `ידרוש בין קבלת שבת למעריב: ${c.r.speaker}` : '', ...lines(c.r.shiurim), ...lines(c.r.notes), '', 'מתוך אלפון רכסים: ' + location.origin + location.pathname + '#shabbat'].filter((x, i, a) => x || a[i - 1]).join('\n');
+    const text = [c.s.name, headTxt(c), '', ...slotLines(c).map(([l, v]) => `${l}: ${tList(v)}`), c.r.speaker ? `ידרוש בין קבלת שבת למעריב: ${c.r.speaker}` : '', ...lines(c.r.shiurim), ...lines(c.r.notes), '', 'מתוך אלפון רכסים: ' + location.origin + location.pathname + '#shabbat'].filter((x, i, a) => x || a[i - 1]).join('\n');
     try { if (navigator.share) { await navigator.share({ title: headTxt(c), text }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
     try { await navigator.clipboard.writeText(text); toast('הזמנים הועתקו. אפשר להדביק ולשלוח'); } catch (e) { toast('לא הצלחנו להעתיק. אפשר להשתמש בדף להדפסה'); }
   }
@@ -165,9 +184,11 @@
   window.addEventListener('hashchange', () => { if (location.hash !== '#me') H.fresh = null; if (location.hash !== '#shabbat') { H.day = ''; H.slot = ''; H.mode = ''; } });
 
   /* ================= קריאת המייל של הגבאי ================= */
-  const PARSHIYOT = 'בראשית,נח,לך לך,וירא,חיי שרה,תולדות,ויצא,וישלח,וישב,מקץ,ויגש,ויחי,שמות,וארא,בא,בשלח,יתרו,משפטים,תרומה,תצוה,כי תשא,ויקהל,פקודי,ויקרא,צו,שמיני,תזריע,מצורע,אחרי מות,קדושים,אמור,בהר,בחוקותי,במדבר,נשא,בהעלותך,שלח,קרח,חקת,בלק,פנחס,מטות,מסעי,דברים,ואתחנן,עקב,ראה,שופטים,כי תצא,כי תבוא,נצבים,וילך,האזינו'.split(',');
   function readMail(raw, kind) {
-    const s = String(raw || '').replace(/[\u0591-\u05C7\u200e\u200f\u202a-\u202e]/g, '').replace(/[״“”]/g, '"').replace(/[׳’‘]/g, "'").replace(/\r/g, '');
+    const s = String(raw || '').replace(/[\u0591-\u05C7\u200e\u200f\u202a-\u202e]/g, '').replace(/[״“”]/g, '"').replace(/[׳’‘]/g, "'").replace(/\r/g, '')
+      .replace(/ער"?ש"ק|עש"ק|ער"ש/g, 'ערב שבת').replace(/מוצ(?:א"י|")? ?ש"?ק|מוצש"ק/g, 'מוצ"ש').replace(/שב"ק|שבת קודש|ש"ק/g, 'שבת')
+      // כותרת כמו "אבות ובנים" והשעה שלה בשורה הבאה
+      .replace(/^([^\n\d]{0,14}(?:אבות ובנים|שיעור|דף היומי|סעודה שלישית|תהילים)[^\n\d]{0,24})\n+\s*(\d{1,2}[:.]\d{2})\s*$/gm, '$1 $2');
     const o = { times: {}, speaker: '', topic: '', shiurim: '', notes: '', title: '', unclear: new Set() }, L = '(?<![א-ת])', R = '(?![א-ת])';
     // סוף משפט הוא נקודה שאחריה רווח, כדי לא לחתוך שעה שכתובה 4.19
     const sent = s.split(/\n|\.(?=\s|$)|;/).map(x => x.trim().replace(/^[-*•·]\s*/, '')).filter(Boolean);
@@ -178,28 +199,31 @@
     t = t.replace(/\d{1,2}[./]\d{1,2}[./]\d{2,4}/g, ' ');
     const re = new RegExp([
       `(?<brk>בין קבלת שבת ל(?:מעריב|ערבית)|הדלקת(?: ה)?נרות|שקיעה|צאת(?: ה)?(?:שבת|כוכבים)|קבלת שבת|${L}(?:ידרוש|דרשה|דורש)${R})`,
-      `(?<smin>מנחה (?:של |ב|ל)?שבת${R}|מנחה קטנה (?:של |ב)?שבת)`, `(?<fmin>מנחה (?:של |ב|ל)?ערב שבת)`,
-      `(?<mot>מוצ"?ש|מוצש"?ק|מוצאי(?: ה)?שבת)`, `(?<fri>ערב שבת|ליל שבת|יום שישי|ביום שישי)`, `(?<sat>שבת בבוקר|יום השבת|ביום השבת|שבת קודש|אחר הצהריים)`,
+      `(?<fsh>שחרית (?:של |ב|ל)?(?:ערב שבת|יום שישי|שישי))`, `(?<smin>מנחה (?:של |ב|ל)?שבת${R}|מנחה קטנה (?:של |ב)?שבת)`, `(?<fmin>מנחה (?:של |ב|ל)?ערב שבת)`,
+      `(?<mot>מוצ"?ש|מוצש"?ק|מוצאי(?: ה)?שבת)`, `(?<lel>ליל שבת)`, `(?<fri>ערב שבת|יום שישי|ביום שישי)`, `(?<sat>שבת בבוקר|יום השבת|ביום השבת|שבת קודש|אחר הצהריים)`,
       `(?<d25>שני וחמישי|ב'? ?ו-?ה'|בה"ב)`, `(?<pr>שחרית|מנחה|מעריב|ערבית)`,
       `(?<tm>(?<![\\d:.])(?:[01]?\\d|2[0-3])[:.][0-5]\\d(?![\\d:.]\\d))`, `(?<num>(?<![\\d:./-])\\d{1,2}(?![\\d:./%"']))`, `(?<nl>\\n)`].join('|'), 'g');
     let sec = '', pr = '', fresh = false, skip = false, m, lost = 0;
     const key = () => {
+      if (kind !== 'week' && pr === 'שחרית' && sec === 'fri') return 'fs';
       if (kind === 'week') return pr === 'שחרית' ? (sec === 'd25' ? 'sh25' : sec === 'fri' ? 'shf' : 'sh') : pr === 'מנחה' ? 'mi' : pr ? 'ma' : '';
       return pr === 'שחרית' ? 'sh' : pr === 'מנחה' ? (sec === 'sat' || sec === 'mot' ? 'sm' : 'fm') : pr ? (sec === 'mot' || sec === 'sat' ? 'me' : 'fe') : '';
     };
-    const push = (v, sure) => { const k = key(); if (!k) { if (!skip) lost++; return; } const [h, mm] = v.split(':').map(Number); if (h > 23 || h < 1) return; const x = `${h}:${String(mm).padStart(2, '0')}`; const a = o.times[k] = o.times[k] || []; if (!a.includes(x) && a.length < 8) a.push(x); if (!sure) o.unclear.add(k); fresh = false; };
+    const push = (v, sure) => { const k = key(); if (!k) { if (!skip) lost++; return; } const [h, mm] = v.split(':').map(Number); if (h > 23 || h < 1) return; const pl = /^\s*[()]\s*([^()\d\n,<>|]{2,24}?)\s*[()]/.exec(t.slice(re.lastIndex)), lb = pl ? pl[1].replace(/ביהמ"?ד/, 'בית המדרש').replace(/עזר?"נ/, 'עזרת נשים').replace(/אוצה"ס/, 'אוצר הספרים').replace(/ביהכנ?"ס/, 'בית הכנסת').trim() : ''; const x = `${h}:${String(mm).padStart(2, '0')}${lb ? ' ' + lb : ''}`; const a = o.times[k] = o.times[k] || []; if (!a.includes(x) && a.length < 12) a.push(x); if (!sure) o.unclear.add(k); fresh = false; };
     while ((m = re.exec(t))) {
       const g = m.groups;
       if (g.tm === undefined && g.num === undefined) skip = false;
       if (g.brk) { if (/קבלת שבת|נרות/.test(g.brk)) sec = 'fri'; skip = true; if (!(g.brk === 'קבלת שבת' && /מנחה\s*(?:ו|\/|\+|-)?\s*$/.test(t.slice(0, m.index)))) pr = ''; }
+      else if (g.fsh) { sec = 'fri'; pr = 'שחרית'; fresh = true; }
+      else if (g.lel) { sec = 'fri'; pr = 'מעריב'; fresh = true; }
       else if (g.smin) { sec = 'sat'; pr = 'מנחה'; fresh = true; } else if (g.fmin) { sec = 'fri'; pr = 'מנחה'; fresh = true; }
       else if (g.mot) { sec = 'mot'; pr = 'מעריב'; fresh = true; }
-      else if (g.fri) sec = 'fri'; else if (g.sat) { sec = 'sat'; if (kind !== 'week' && pr !== 'שחרית') pr = ''; } else if (g.d25) sec = 'd25';
+      else if (g.fri) { sec = 'fri'; if (kind !== 'week' && pr === 'שחרית') pr = ''; } else if (g.sat) { sec = 'sat'; if (kind !== 'week' && pr !== 'שחרית') pr = ''; } else if (g.d25) sec = 'd25';
       else if (g.pr) { pr = g.pr === 'ערבית' ? 'מעריב' : g.pr; if (kind !== 'week' && pr === 'שחרית') sec = 'sat'; if (kind === 'week' && pr !== 'שחרית') sec = ''; fresh = true; }
       else if (g.tm) push(g.tm.replace('.', ':'), g.tm.includes(':'));
       else if (g.num) { const n = +g.num, gap = t.slice(Math.max(0, m.index - 14), m.index); if (pr && fresh && n >= 1 && n <= 12 && /(?:שחרית|מנחה|מעריב|ערבית|שבת|גדולה|קטנה|מוצ"ש)[\s:,-]*(?:ב|בשעה)?[\s-]*$/.test(gap)) push(n + ':00', false); }
     }
-    const pa = PARSHIYOT.slice().sort((a, b) => b.length - a.length).find(p => new RegExp(`(?:פרשת|פר'|שבת|לשבת)\\s+${p}${R}`).test(s)); if (pa) o.title = pa;
+    const pa = PARSHIYOT.slice().sort((a, b) => b.length - a.length).find(p => new RegExp(`(?:פרשת|פר'|פרשה|שבת|לשבת)[: ]+${p}${R}`).test(s)); if (pa) o.title = pa;
     const cut = v => v.replace(/\.(?=\s|$)[\s\S]*$/, '').split(/,| בין קבלת שבת| ידרוש| ימסור/)[0].replace(/^(?:בין קבלת שבת ל\S+|השבת|אי"ה)\s*/, '').replace(/\s*(?:^|\s)ב?שעה.*$/, '').replace(/\s*ב?-?\d{1,2}[:.]\d{2}.*$/, '').trim();
     let sp = /(?:ידרוש|ידרשו|דורש|הדורש|ימסור(?: דרשה| שיחה)?|דרשה מפי|ישא דברים)[: ]+([^\n]+)/.exec(s), sure = true;
     if (!sp || !cut(sp[1])) { const x = sent.find(y => /בין קבלת שבת ל|ידרוש|ימסור/.test(y)); sp = x && /((?:כבוד )?(?:הרב|הגאון|הרה"ג|ר'|רבי)[^\n]+)/.exec(x); sure = false; }
@@ -222,12 +246,15 @@
   const uLabel = (k, x) => x === 'speaker' ? 'הדורש' : (SLOTS[k].find(s => s[0] === x) || ['', x])[1];
   function review(d, r) {
     return `<div class="req"><div class="hd"><b>${esc(nameOf(d, r.shul_id))}</b><span class="status wait">${ic('clock')}זמני תפילות · ממתין</span></div><div class="small muted">${esc(whenTxt(r))}${r.src === 'mail' ? ' · הגיע במייל' : ''}</div>
-      <dl class="sb-rev">${SLOTS[r.kind].filter(([k]) => (r.times[k] || []).length || r.unclear.includes(k)).map(([k, l]) => `<div class="${r.unclear.includes(k) ? 'q' : ''}"><dt>${l}</dt><dd><bdi dir="ltr">${esc((r.times[k] || []).join(', ')) || '—'}</bdi></dd></div>`).join('')}${r.speaker ? `<div class="${r.unclear.includes('speaker') ? 'q' : ''}"><dt>ידרוש</dt><dd>${esc(r.speaker)}</dd></div>` : ''}</dl>
+      <dl class="sb-rev">${SLOTS[r.kind].filter(([k]) => (r.times[k] || []).length || r.unclear.includes(k)).map(([k, l]) => `<div class="${r.unclear.includes(k) ? 'q' : ''}"><dt>${l}</dt><dd>${hList(r.times[k] || []) || '—'}</dd></div>`).join('')}${r.speaker ? `<div class="${r.unclear.includes('speaker') ? 'q' : ''}"><dt>ידרוש</dt><dd>${esc(r.speaker)}</dd></div>` : ''}</dl>
       ${r.unclear.length ? `<div class="small" style="color:var(--wait)">${ic('alert', 'style="width:15px;height:15px;vertical-align:-3px"')} כדאי לבדוק מה שמסומן בצהוב, לפני שמאשרים.</div>` : ''}
       ${r.shiurim ? `<div class="small"><b>שיעורים:</b> ${lines(r.shiurim).map(txt).join(' · ')}</div>` : ''}${r.notes ? `<div class="small"><b>הודעות:</b> ${lines(r.notes).map(txt).join(' · ')}</div>` : ''}
       ${r.raw ? `<details class="small"><summary>המייל המקורי</summary><p class="sb-raw">${esc(r.raw)}</p></details>` : ''}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-sb="ok" data-id="${r.id}">אישור ופרסום</button><button type="button" class="btn sm" data-sb="edit" data-id="${r.id}">תיקון</button><button type="button" class="btn sm" data-sb="no" data-id="${r.id}">דחייה</button></div></div>`;
   }
+  // לוח של כמה שבתות מאותו בית כנסת מוצג ככרטיס אחד
+  const isGroup = (d, r) => r.kind === 'shabbat' && pend(d).filter(x => x.kind === 'shabbat' && x.shul_id === r.shul_id).length >= 3;
+  const reviews = d => (H.groupHtml ? H.groupHtml(d, pend(d).filter(r => isGroup(d, r))) : '') + pend(d).filter(r => !H.groupHtml || !isGroup(d, r)).map(r => review(d, r)).join('');
   const blank = (o = {}) => Object.assign({ id: '', shul_id: '', kind: 'shabbat', day: satOf(today()), title: parasha(satOf(today())), t: {}, speaker: '', topic: '', shiurim: '', notes: '', raw: '', src: 'manual', unclear: [], er: {} }, o);
   const toForm = r => blank({ id: r.id, shul_id: r.shul_id, kind: r.kind, day: r.day, title: r.title, t: Object.fromEntries(Object.entries(r.times).map(([k, a]) => [k, a.join(', ')])), speaker: r.speaker, topic: r.topic, shiurim: r.shiurim, notes: r.notes, raw: r.raw, src: r.src, unclear: r.unclear.slice(), live: r.status === 'approved' });
   function dayOpts(f) {
@@ -235,32 +262,52 @@
     return a.map((x, i) => `<option value="${x}" ${x === f.day ? 'selected' : ''}>${f.kind === 'shabbat' ? `${esc(heb(x))} (${greg(x)})` : `${greg(x)} עד ${greg(add(x, 5))}`}${x === b ? (f.kind === 'shabbat' ? ' · השבת הקרובה' : ' · השבוע') : ''}</option>`).join('');
   }
   function formHtml(d) {
-    const f = H.f, L = admShuls(d), F = (k, l, v, o = {}) => { const er = f.er[k], q = f.unclear.includes(o.u || k); return `<div class="f ${q ? 'sb-q' : ''}"><label for="sbf-${k}">${l}${o.h ? ` <span class="hint">${o.h}</span>` : ''}</label>${o.area ? `<textarea id="sbf-${k}" data-sbf="${k}" rows="3" maxlength="600" placeholder="${esc(o.ph || '')}">${esc(v || '')}</textarea>` : `<input id="sbf-${k}" data-sbf="${k}" type="text" ${o.ltr ? 'dir="ltr" inputmode="text" style="text-align:right"' : ''} maxlength="${o.max || 80}" placeholder="${esc(o.ph || '')}" value="${esc(v || '')}" ${er ? `aria-invalid="true" aria-describedby="sbf-${k}-e"` : ''}>`}${q ? '<span class="hint" style="color:var(--wait)">לא נקרא בבירור. כדאי לבדוק.</span>' : ''}${err(er, `sbf-${k}-e`)}</div>`; };
-    return `<section class="card" aria-labelledby="sbf-h"><h2 id="sbf-h">${f.id ? 'תיקון הזמנים' : 'הוספת זמנים'}</h2>
+    const f = H.f, L = H.withCur ? H.withCur(d, f.shul_id) : admShuls(d), F = (k, l, v, o = {}) => { const er = f.er[k], q = f.unclear.includes(o.u || k); return `<div class="f ${q ? 'sb-q' : ''}"><label for="sbf-${k}">${l}${o.h ? ` <span class="hint">${o.h}</span>` : ''}</label>${o.area ? `<textarea id="sbf-${k}" data-sbf="${k}" rows="3" maxlength="600" placeholder="${esc(o.ph || '')}">${esc(v || '')}</textarea>` : `<input id="sbf-${k}" data-sbf="${k}" type="text" ${o.ltr && !/[א-ת]/.test(v || '') ? 'dir="ltr" inputmode="text" style="text-align:right"' : ''} maxlength="${o.max || 400}" placeholder="${esc(o.ph || '')}" value="${esc(v || '')}" ${er ? `aria-invalid="true" aria-describedby="sbf-${k}-e"` : ''}>`}${q ? '<span class="hint" style="color:var(--wait)">לא נקרא בבירור. כדאי לבדוק.</span>' : ''}${err(er, `sbf-${k}-e`)}</div>`; };
+    return `<section class="card" aria-labelledby="sbf-h"><h2 id="sbf-h">${f.id ? 'תיקון הזמנים' : H.ib ? 'זמנים שהגיעו במייל' : 'הוספת זמנים'}</h2>
+      ${H.picBox ? H.picBox() : ''}${f.auto && f.auto.length ? `<div class="note">${ic('info')}<div>חלק מהשעות כבר היו באתר לתאריך הזה, למשל מלוח שלם, ולכן מילאנו אותן כאן.</div></div>` : ''}
       ${f.id ? '' : `<div class="sb-paste"><div class="f"><label for="sbf-paste">הדבקת המייל של הגבאי</label><textarea id="sbf-paste" rows="5" maxlength="6000" placeholder="מדביקים כאן את הטקסט, והאתר ממלא את השעות לבד">${esc(H.paste)}</textarea></div><div><button type="button" class="btn" data-sb="read">${ic('pencil')}מילוי אוטומטי</button></div>${f.read ? `<div class="note ${f.read.found ? 'ok' : 'wait'}" role="status">${ic(f.read.found ? 'check' : 'alert')}<div>${f.read.found ? `<b>מילאנו את מה שזיהינו.</b> עברו על השעות לפני הפרסום.${f.read.lost ? ` ${f.read.lost === 1 ? 'שעה אחת' : f.read.lost + ' שעות'} במייל לא שויכו לאף תפילה.` : ''}` : '<b>לא זיהינו זמני תפילות בטקסט.</b> אפשר למלא ידנית.'}</div></div>` : ''}</div>`}
-      <div class="two"><div class="f"><label for="sbf-shul_id">בית כנסת</label><select id="sbf-shul_id" data-sbf="shul_id" ${f.er.shul_id ? 'aria-invalid="true" aria-describedby="sbf-shul_id-e"' : ''}><option value="">בוחרים</option>${L.map(s => `<option value="${s.id}" ${s.id === f.shul_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>${err(f.er.shul_id, 'sbf-shul_id-e')}</div>
+      <div class="two"><div class="f"><label for="sbf-shul_id">בית כנסת</label><select id="sbf-shul_id" data-sbf="shul_id" ${f.er.shul_id ? 'aria-invalid="true" aria-describedby="sbf-shul_id-e"' : ''}><option value="">בוחרים</option>${L.map(s => `<option value="${s.id}" ${s.id === f.shul_id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>${err(f.er.shul_id, 'sbf-shul_id-e')}${H.waits ? H.waits(d, f.shul_id) : ''}</div>
         <div class="f"><label for="sbf-kind">לאילו ימים</label><select id="sbf-kind" data-sbf="kind" ${f.id ? 'disabled' : ''}><option value="shabbat" ${f.kind === 'shabbat' ? 'selected' : ''}>שבת</option><option value="week" ${f.kind === 'week' ? 'selected' : ''}>ימי החול</option></select></div>
         <div class="f"><label for="sbf-day">תאריך</label><select id="sbf-day" data-sbf="day">${dayOpts(f)}</select></div>${f.kind === 'shabbat' ? F('title', 'שם הפרשה', f.title, { max: 40, ph: 'למשל: שמות' }) : ''}</div>
-      <p class="small muted" style="margin:0">כמה שעות לאותה תפילה? מפרידים בפסיק. למשל: <bdi dir="ltr">1:00, 4:19</bdi></p>
-      <div class="two">${SLOTS[f.kind].map(([k, l]) => F('t.' + k, l, f.t[k], { ltr: true, u: k, h: ['sh25', 'shf'].includes(k) ? '(רק אם שונה)' : '' })).join('')}</div>
-      ${f.kind === 'shabbat' ? `<div class="two">${F('speaker', 'מי דורש בין קבלת שבת למעריב', f.speaker, { ph: 'למשל: הרב…' })}${F('topic', 'נושא הדרשה', f.topic, { max: 120, h: '(לא חובה)' })}</div>` : ''}
+      <p class="small muted" style="margin:0">כמה שעות לאותה תפילה? מפרידים בפסיק. למשל: <bdi dir="ltr">1:00, 4:19</bdi>. אפשר להוסיף מקום אחרי השעה: <bdi>6:20 בית המדרש, 8:00 עזרת נשים</bdi></p>
+      <div class="two">${SLOTS[f.kind].map(([k, l]) => F('t.' + k, l, f.t[k], { ltr: true, u: k, h: k === 'fs' ? '(לא חובה)' : ['sh25', 'shf'].includes(k) ? '(רק אם שונה)' : '' })).join('')}</div>
+      ${f.kind === 'shabbat' ? `<div class="two">${F('speaker', 'מי דורש בין קבלת שבת למעריב', f.speaker, { max: 80, ph: 'למשל: הרב…' })}${F('topic', 'נושא הדרשה', f.topic, { max: 120, h: '(לא חובה)' })}</div>` : ''}
       ${F('shiurim', 'שיעורים', f.shiurim, { area: 1, h: '(כל שיעור בשורה)' })}${F('notes', 'הודעות הגבאי', f.notes, { area: 1, h: '(כל הודעה בשורה)' })}
       ${f.raw && f.id ? `<details class="small"><summary>המייל המקורי</summary><p class="sb-raw">${esc(f.raw)}</p></details>` : ''}
       <div class="actions"><button type="button" class="btn" data-sb="cancel">ביטול</button>${f.live ? '' : '<button type="button" class="btn" data-sb="draft">שמירה בלי לפרסם</button>'}<button type="button" class="btn primary" data-sb="publish">${f.live ? 'שמירת התיקון' : 'אישור ופרסום'}</button></div></section>`;
   }
   function admTimes(d) {
+    if (H.bd && H.boardHtml) return H.boardHtml(d);
     if (H.f) return formHtml(d);
     const L = admShuls(d), day = satOf(today()), P = pend(d), wk = sunOf(today());
     const has = (s, k, x, st) => ST(d).find(r => r.shul_id === s.id && r.kind === k && r.day === x && r.status === st);
     const done = L.filter(s => has(s, 'shabbat', day, 'approved')).length, up = ST(d).filter(r => r.status === 'approved' && r.day >= wk && !(r.kind === 'shabbat' && r.day === day)).sort((a, b) => a.day < b.day ? -1 : 1);
     return `<div style="display:grid;gap:24px;grid-template-columns:minmax(0,1fr)">${H.ready ? `<div class="note ok" role="status">${ic('check')}<div><b>הזמנים פורסמו באתר.</b> רוצים לעדכן את התושבים? ההודעה כבר כתובה.<br><button type="button" class="btn sm" data-sb="ready" style="margin-top:8px">להודעה המוכנה</button></div></div>` : ''}
-      <div><button type="button" class="btn primary" data-sb="new">${ic('plus')}הוספת זמנים</button></div>
-      ${P.length ? `<section class="card"><h2>ממתינים לאישור (${P.length})</h2><div style="display:grid;gap:12px">${P.map(r => review(d, r)).join('')}</div></section>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-sb="new">${ic('plus')}הוספת זמנים</button><button type="button" class="btn" data-lu="new">${ic('plus')}הכנסת לוח שלם</button></div>
+      ${H.inboxHtml ? H.inboxHtml(d) : ''}${P.length ? `<section class="card"><h2>ממתינים לאישור (${P.length})</h2><div style="display:grid;gap:12px">${reviews(d)}</div></section>` : ''}
       <section class="card"><h2>השבת הקרובה, ${esc(heb(day))}</h2><p class="muted" style="margin:0">${L.length ? `${done} מתוך ${L.length} בתי כנסת עודכנו.` : 'עוד אין בתי כנסת מאושרים. מוסיפים אותם בלשונית "בתי כנסת".'}</p>
         <div class="tbl">${L.map(s => { const r = has(s, 'shabbat', day, 'approved'), p = has(s, 'shabbat', day, 'pending'); return `<div class="trow"><div><b>${esc(s.name)}</b>${r && r.speaker ? `<div class="small muted">ידרוש: ${esc(r.speaker)}</div>` : ''}</div>${r ? `<span class="status ok">${ic('check')}עודכן</span>` : p ? `<span class="status wait">${ic('clock')}ממתין לאישור</span>` : `<span class="status bad">${ic('alert')}חסר</span>`}<div class="tacts">${r ? `<button type="button" class="btn sm" data-sb="edit" data-id="${r.id}">תיקון</button><button type="button" class="btn sm" data-sb="copy" data-id="${r.id}">העתקה לשבת הבאה</button>${delBtn('shul_times:' + r.id)}` : p ? '' : `<button type="button" class="btn sm" data-sb="new" data-shul="${s.id}">הוספה</button>`}</div></div>`; }).join('')}</div></section>
       ${up.length ? `<section class="card"><h2>ימי החול והשבתות הבאות</h2><div class="tbl">${up.map(r => `<div class="trow"><div><b>${esc(nameOf(d, r.shul_id))}</b><div class="small muted">${esc(whenTxt(r))}</div></div><span></span><div class="tacts"><button type="button" class="btn sm" data-sb="edit" data-id="${r.id}">תיקון</button><button type="button" class="btn sm" data-sb="copy" data-id="${r.id}">העתקה ל${r.kind === 'week' ? 'שבוע הבא' : 'שבת הבאה'}</button>${delBtn('shul_times:' + r.id)}</div></div>`).join('')}</div></section>` : ''}</div>`;
   }
-  const parseHrs = v => { const a = String(v || '').split(/[,\s]+/).filter(Boolean).map(x => x.replace('.', ':')); return a.some(x => !/^([01]?\d|2[0-3]):[0-5]\d$/.test(x)) || a.length > 8 ? null : a; };
+  const parseHrs = v => { const s = String(v || '').trim(), a = []; if (!s) return a;
+    const left = s.replace(/(\d{1,2})[:.](\d{2})(?!\d)\s*([^,;\d<>|]*)/g, (m, h, i, p) => { a.push(+h < 24 && +i < 60 ? `${+h}:${i}${p.replace(/[()]/g, '').trim() ? ' ' + p.replace(/[()]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24).trim() : ''}` : ''); return ''; }).replace(/[,;\s]/g, '');
+    return left || !a.length || a.includes('') || a.length > 12 ? null : a; };
+  // כשיש כבר זמנים לתאריך הזה, שדה ריק מתמלא מהם. כך מייל עם שם הדורש בלבד לא מוחק את השעות מהלוח
+  function fill(f) {
+    if (f.id) return; (f.auto || []).forEach(k => { if (k.startsWith('t.')) delete f.t[k.slice(2)]; else f[k] = ''; }); f.auto = [];
+    const r = f.shul_id && ST(A().data).find(x => x.status === 'approved' && x.shul_id === f.shul_id && x.kind === f.kind && x.day === f.day); if (!r) return;
+    SLOTS[f.kind].forEach(([k]) => { if (!(f.t[k] || '').trim() && (r.times[k] || []).length) { f.t[k] = r.times[k].join(', '); f.auto.push('t.' + k); } });
+    ['speaker', 'topic', 'shiurim', 'notes'].forEach(k => { if (!f[k] && r[k]) { f[k] = r[k]; f.auto.push(k); } });
+  }
+  const shulIn = s => { const c = x => norm(x).replace(/^(בית כנסת|בית מדרש|בהכנס|ביהכנ|ביהמד)\s*/, ''), tx = norm(s), h = admShuls(A().data).filter(x => c(x.name).length > 2 && tx.includes(c(x.name))); return h.length === 1 ? h[0].id : ''; };
+  function readInto(f) {
+    const r = readMail(H.paste, f.kind); f.read = r; f.raw = H.paste.slice(0, 6000); f.unclear = r.unclear; f.er = {};
+    if (r.found) f.t = Object.fromEntries(Object.entries(r.times).map(([k, a]) => [k, a.join(', ')]));
+    ['title', 'speaker', 'topic', 'shiurim', 'notes'].forEach(k => { if (r[k]) f[k] = r[k]; });
+    if (!f.shul_id) { const c = s => norm(s).replace(/^(בית כנסת|בית מדרש|בהכנס|ביהכנ|ביהמד)\s*/, ''), tx = norm(H.paste), h = admShuls(A().data).filter(s => c(s.name).length > 2 && tx.includes(c(s.name))); if (h.length === 1) f.shul_id = h[0].id; }
+    if (r.title && f.kind === 'shabbat') { for (let i = -1; i < 30; i++) { const x = add(satOf(today()), i * 7); if ((' ' + calParasha(x) + ' ').includes(' ' + r.title + ' ')) { if (i >= 0) f.day = x; break; } } }
+    fill(f);
+  }
   function saveTimes(status) {
     const f = H.f; f.er = {}; const times = {};
     if (!f.shul_id) f.er.shul_id = 'צריך לבחור בית כנסת';
@@ -269,7 +316,7 @@
     if (Object.keys(f.er).length) { render(); focusErr(); return; }
     const wk = f.kind === 'week', row = { shul_id: f.shul_id, kind: f.kind, day: f.day, title: wk ? '' : f.title.trim(), times, speaker: wk ? '' : f.speaker.trim(), topic: wk ? '' : f.topic.trim(), shiurim: f.shiurim.trim(), notes: f.notes.trim(), raw: f.raw, unclear: status === 'approved' ? [] : f.unclear, status };
     const wasLive = f.live;
-    adminDo(async () => { if (f.id) await api.adminUpdate('shul_times', f.id, row); else await api.adminInsert('shul_times', Object.assign({ src: 'manual' }, row)); H.f = null; H.paste = ''; if (status === 'approved' && !wasLive) published(row); load(); }, status === 'approved' ? 'פורסם באתר' : 'נשמר, וממתין לאישור');
+    adminDo(async () => { if (f.id) await api.adminUpdate('shul_times', f.id, row); else await api.adminInsert('shul_times', Object.assign({ src: f.src || 'manual' }, row)); if (H.ibDone) await H.ibDone(f.shul_id); H.f = null; H.paste = ''; if (status === 'approved' && !wasLive) published(row); load(); }, status === 'approved' ? 'פורסם באתר' : 'נשמר, וממתין לאישור');
   }
   // הודעה מוכנה: פעם אחת לכל שבת
   function published(r) { if (r.kind !== 'shabbat' || r.day !== satOf(today())) return; const sent = (A().data.messages || []).some(m => m.kind === 'shabbat' && new Date(m.created_at) > D(add(r.day, -6))); if (!sent) H.ready = r.title || 'x'; }
@@ -300,13 +347,14 @@
   document.addEventListener('input', e => {
     const t = e.target, d = t.dataset;
     if (t.id === 'sbf-paste') H.paste = t.value;
-    if (d.sbf && H.f && t.tagName !== 'SELECT') { if (d.sbf.startsWith('t.')) H.f.t[d.sbf.slice(2)] = t.value; else H.f[d.sbf] = t.value; }
+    if (d.sbf && H.f && t.tagName !== 'SELECT') { if (d.sbf.startsWith('t.')) H.f.t[d.sbf.slice(2)] = t.value; else H.f[d.sbf] = t.value; if (H.f.auto) H.f.auto = H.f.auto.filter(x => x !== d.sbf); }
     if (d.sbm && H.mf) { H.mf[d.sbm] = t.value; if (H.askSend) { H.askSend = false; const b = document.querySelector('[data-sb="send"]'); if (b) b.textContent = 'שליחה לתושבים'; } }
   });
   document.addEventListener('change', e => {
     const t = e.target, k = t.dataset.sbf; if (!k || t.tagName !== 'SELECT' || !H.f) return; H.f[k] = t.value;
-    if (k === 'kind') { H.f.day = t.value === 'shabbat' ? satOf(today()) : sunOf(today()); H.f.t = {}; H.f.unclear = []; H.f.er = {}; H.f.read = null; render(); }
-    if (k === 'day' && H.f.kind === 'shabbat') { const r = ST(A().data).find(x => x.kind === 'shabbat' && x.day === t.value && x.title); H.f.title = r ? r.title : ''; render(); }
+    if (k === 'kind') { H.f.day = t.value === 'shabbat' ? satOf(today()) : sunOf(today()); H.f.t = {}; H.f.unclear = []; H.f.er = {}; H.f.read = null; H.f.auto = []; fill(H.f); render(); }
+    if (k === 'shul_id') { fill(H.f); render(); }
+    if (k === 'day' && H.f.kind === 'shabbat') { const r = ST(A().data).find(x => x.kind === 'shabbat' && x.day === t.value && x.title); H.f.title = r ? r.title : calParasha(t.value); fill(H.f); render(); }
   });
   document.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
@@ -316,22 +364,19 @@
     if (d.sbday) { H.day = d.sbday; render(); return; }
     if (d.sbshul) { put(MYK, d.sbshul); badge(); render(); const p = document.querySelector('.sb-pick'); if (p) p.scrollLeft = 0; return; }
     if (d.sbt) { const n = famN(A().data); H.askSend = false; H.mf = d.sbt === 'shabbat' ? shabMsg() : d.sbt === 'milestone' ? stoneMsg(STONES.filter(x => x <= n).pop() || STONES[0]) : { kind: 'free', title: '', body: '', link: '', shul_id: '', n: null }; render(); return; }
-    if (d.atab) { H.f = null; H.askSend = false; }
+    if (d.atab) { H.f = null; H.askSend = false; H.bd = null; H.ib = null; }
     if (!d.sb) return; const data = A().data, row = d.id && ST(data).find(r => r.id === d.id);
     switch (d.sb) {
       case 'print': printPage(); return;
       case 'share': share(); return;
-      case 'new': H.f = blank({ shul_id: d.shul || '' }); H.paste = ''; H.ready = ''; render(); window.scrollTo({ top: 0 }); return;
-      case 'edit': H.f = toForm(row); A().tab = 'shtimes'; render(); window.scrollTo({ top: 0 }); return;
-      case 'copy': { const day = add(row.day, 7), k = ST(data).find(x => x.kind === 'shabbat' && x.day === day && x.title); H.f = Object.assign(toForm(row), { id: '', live: false, day, title: k ? k.title : '', speaker: '', topic: '', notes: '', raw: '', unclear: [] }); H.paste = ''; render(); window.scrollTo({ top: 0 }); return; }
-      case 'cancel': H.f = null; render(); return;
+      case 'new': H.f = blank({ shul_id: d.shul || '' }); H.ib = null; H.paste = ''; H.ready = ''; render(); window.scrollTo({ top: 0 }); return;
+      case 'edit': H.ib = null; H.f = toForm(row); A().tab = 'shtimes'; render(); window.scrollTo({ top: 0 }); return;
+      case 'copy': { const day = add(row.day, 7), k = ST(data).find(x => x.kind === 'shabbat' && x.day === day && x.title); H.f = Object.assign(toForm(row), { id: '', live: false, day, title: k ? k.title : row.kind === 'shabbat' ? calParasha(day) : '', speaker: '', topic: '', notes: '', raw: '', unclear: [] }); H.paste = ''; render(); window.scrollTo({ top: 0 }); return; }
+      case 'cancel': H.f = null; H.ib = null; render(); return;
       case 'read': {
         const f = H.f; if (!H.paste.trim()) { toast('קודם מדביקים את המייל'); return; }
-        const r = readMail(H.paste, f.kind); f.read = r; f.raw = H.paste.slice(0, 6000); f.unclear = r.unclear; f.er = {};
-        if (r.found) f.t = Object.fromEntries(Object.entries(r.times).map(([k, a]) => [k, a.join(', ')]));
-        ['title', 'speaker', 'topic', 'shiurim', 'notes'].forEach(k => { if (r[k]) f[k] = r[k]; });
-        if (!f.shul_id) { const c = s => norm(s).replace(/^(בית כנסת|בית מדרש|בהכנס|ביהכנ|ביהמד)\s*/, ''), tx = norm(H.paste), h = admShuls(data).filter(s => c(s.name).length > 2 && tx.includes(c(s.name))); if (h.length === 1) f.shul_id = h[0].id; }
-        render(); return;
+        if (H.asBoard && H.asBoard(H.paste, f.shul_id)) { H.f = null; render(); toast('זה לוח של כמה שבתות'); return; }
+        readInto(f); render(); return;
       }
       case 'draft': saveTimes('pending'); return;
       case 'publish': saveTimes('approved'); return;
@@ -354,10 +399,11 @@
   VIEWS.shabbat = vShabbat; NAVKEY.shabbat = 'shabbat';
   if (window.ADM_X) {
     const X = window.ADM_X, t0 = X.tabs, p0 = X.pending, r0 = X.requests;
-    X.tabs = d => { const t = t0(d), i = t.findIndex(x => x[0] === 'shuls'), n = pend(d).length; t.splice(i + 1, 0, ['shtimes', 'זמני שבת וחול' + (n ? ` (${n})` : '')], ['msgs', 'הודעות לתושבים']); return t; };
-    X.pending = d => p0(d) + pend(d).length; X.requests = d => r0(d) + pend(d).map(r => review(d, r)).join('');
+    X.tabs = d => { const t = t0(d), i = t.findIndex(x => x[0] === 'shuls'), n = pend(d).length + (H.inboxN ? H.inboxN(d) : 0); t.splice(i + 1, 0, ['shtimes', 'זמני שבת וחול' + (n ? ` (${n})` : '')], ['msgs', 'הודעות לתושבים']); return t; };
+    X.pending = d => p0(d) + pend(d).length + (H.inboxN ? H.inboxN(d) : 0); X.requests = d => r0(d) + reviews(d);
     X.bodies.shtimes = admTimes; X.bodies.msgs = admMsgs;
   }
+  Object.assign(H, { SLOTS, PARSHIYOT, today, add, satOf, heb, greg, toMin, hOf, pOf, hList, calParasha, admShuls, nameOf, parseHrs, blank, readInto, shulIn, published, load, rowsOf: ST, pend });
   load();
   if (location.hash === '#shabbat') render();
 })();

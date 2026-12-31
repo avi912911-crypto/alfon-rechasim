@@ -201,6 +201,12 @@
       // שלב 15: מונה ומיילים
       // שלב 24: זמני שבת וחול, והודעות לתושבים
       shulTimes: () => rpc('public_shul_times'),
+      // שלב 26: לוח שלם, ומה שהגיע מתיבת המייל. התמונה נטענת רק כשפותחים
+      adminInsertMany: (t, rows) => ok(sb.from(t).insert(rows).select('id')),
+      timesInbox: () => ok(sb.from('times_inbox').select('id,sender,subject,got_at,txt,pic_type,status,shul_id,part').eq('status', 'new').order('got_at', { ascending: false }).limit(60)),
+      timesPic: id => ok(sb.from('times_inbox').select('pic,pic_type').eq('id', id).single()),
+      timesInboxSet: (id, patch) => ok(sb.from('times_inbox').update(patch).eq('id', id).select('id').single()),
+      timesMail: () => rpc('admin_times_mail'),
       messages: () => rpc('public_messages'),
       siteHit: k => rpc('site_hit', { p_kind: k }),
       siteStats: () => rpc('admin_site_stats'),
@@ -341,6 +347,12 @@
       async gmachim() { return wait(D.gmachim.filter(g => g.status === 'approved').map(g => ({ ...g, phone: g.show_phone ? g.phone : '' })), 80); },
       async synagogues() { return wait(D.synagogues.filter(s => s.status === 'approved').map(s => ({ ...s, image_url: s.image_path, gabbai_name: s.show_gabbai ? s.gabbai_name : '', gabbai_phone: s.show_gabbai ? s.gabbai_phone : '' })), 80); },
       async numbers() { return wait(D.numbers, 50); },
+      async adminInsertMany(t, rows) { for (const r of rows) await this.adminInsert(t, r); return wait(rows); },
+      async timesInbox() { return wait(D.timesInbox.filter(x => x.status === 'new'), 60); },
+      async timesPic(id) { return wait(D.timesInbox.find(x => x.id === id), 200); },
+      async timesInboxSet(id, patch) { return wait(Object.assign(D.timesInbox.find(x => x.id === id), patch)); },
+      async timesMail() { return wait({ on: true, seen: now() }); },
+      demoInbox: x => D.timesInbox.push(x),
       async shulTimes() { return wait(D.shulTimes.filter(r => r.status === 'approved').map(({ raw, unclear, ...r }) => r), 80); },
       async messages() { return wait(D.messages.slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1), 80); },
       async submitRow(t, row) { const r = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', created_at: now(), updated_at: now() }, row); D[TBL[t]].unshift(r); return wait(r, 300); },
@@ -454,7 +466,7 @@
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
       // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
-      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [], coupons: [], shulTimes: [], messages: [],
+      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [], coupons: [], shulTimes: [], messages: [], timesInbox: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,

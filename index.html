@@ -863,8 +863,9 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 .sb-top{position:relative;height:300px;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(#0A1A40 0%,#1A3566 46%,#B8683A 82%,#F2A552 100%)}
 .sb-top.wk{height:190px;color:var(--primary);background:linear-gradient(#BFE0F6,#EAF5FC 75%)}
 .sb-t{position:relative;z-index:2;padding:22px 16px 0}.sb-t h1{font-size:40px;line-height:1.1;margin:0;color:inherit}.sb-t p{margin:6px 0 0;font-size:17px;color:#F9E3B8}.wk .sb-t p{color:var(--ink)}
-.sb-hills{position:absolute;inset:auto 0 0 0;width:100%;height:96px}.sb-cand{overflow:visible;position:absolute;bottom:20px;left:50%;width:232px;height:174px;margin-left:-116px}
-.sb-st i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.8}
+.sb-hills{position:absolute;inset:auto 0 0 0;width:100%;height:96px}.sb-top.ph{height:384px;background:linear-gradient(rgba(10,18,52,.6),rgba(10,18,52,.42) 24%,rgba(10,18,52,0) 38%,rgba(10,18,52,.06) 58%,rgba(10,18,52,.66)),url(shabbat-bg-s.jpg) 50% 0/auto 366px no-repeat #1A2350}.sb-top.ph .sb-t{padding-top:18px;text-shadow:0 1px 10px rgba(8,14,40,.75)}.sb-cands{position:absolute;inset:auto 0 22px 0;display:flex;justify-content:center;gap:14px}.sb-cand{overflow:visible;width:84px;height:132px}
+@media (min-width:741px){.sb-top.ph{height:430px;background:radial-gradient(46% 42% at 50% 12%,rgba(10,18,52,.62),rgba(10,18,52,0)),linear-gradient(rgba(10,18,52,.2),rgba(10,18,52,0) 40%,rgba(10,18,52,.4)),url(shabbat-bg.jpg) 50% 34%/cover #1A2350}.sb-cands{justify-content:space-between;padding-inline:max(3%,calc(50% - 620px));bottom:26px}.sb-cand{width:128px;height:200px}}
+
 .sb-fl{transform-box:fill-box;transform-origin:50% 100%;animation:sbf 2.6s ease-in-out infinite}.sb-glow{animation:sbg 2.6s ease-in-out infinite}
 @keyframes sbf{0%,100%{transform:scale(1,1)}30%{transform:scale(.94,1.07) skewX(1.5deg)}65%{transform:scale(1.04,.96) skewX(-1.5deg)}}@keyframes sbg{50%{opacity:.72}}
 @media (prefers-reduced-motion:reduce){.sb-fl,.sb-glow{animation:none}}
@@ -891,6 +892,10 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 .sb-msg{display:flex;gap:12px;padding:12px;border-radius:14px;background:#F6FAFD}.sb-msg.new{background:#FFF6E3;--sb-soft:#FFE7B5;--sb-ic:#8A5A06}.sb-msg p{margin:2px 0 0}.sb-msg small{display:block;color:var(--muted);font-size:14px;margin-top:4px}.sb-msg small a{display:inline-block;padding:6px 0;font-weight:600;color:var(--primary-2)}
 .sb-rev{margin:0;display:grid;gap:2px}.sb-rev>div{display:flex;justify-content:space-between;gap:12px;padding:5px 8px;border-radius:8px}.sb-rev dt{color:var(--muted)}.sb-rev dd{margin:0;font-weight:600}.sb-rev .q{background:#FFF0B8}.sb-q input,.sb-q textarea{background:#FFF9E0!important;border-color:#C79A16!important}
 .sb-raw{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:12px;padding:12px;margin:8px 0 0}.sb-paste{display:grid;gap:12px;background:var(--bg);border-radius:16px;padding:16px}
+.sb-hr.pl{display:grid;justify-items:center;line-height:1.3;padding:4px 10px}.sb-hr small{font:500 13px/1.2 var(--font);color:#3D566F}.sb-np{font:500 15px/1.3 var(--font);color:#C8DBF0;margin-inline-start:8px}.pr .pv{text-align:left}
+/* שלב 26: לוח שלם ותמונה להשוואה */
+.lu-pic{display:grid;gap:8px}.lu-pic .bx{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:14px;background:#fff}.lu-pic img{display:block;width:100%}.lu-pic .bx.z img{width:230%;max-width:none}
+.lu-w{overflow-x:auto;border:1px solid var(--line);border-radius:14px}.lu-t{border-collapse:separate;border-spacing:0;width:100%}.lu-t th,.lu-t td{padding:6px 3px;border-bottom:1px solid var(--line);text-align:start;vertical-align:middle;background:#fff}.lu-t thead th{background:var(--bg)}.lu-t tr>:first-child{padding-inline:8px;position:sticky;right:0;z-index:2;min-width:128px;border-inline-end:1px solid var(--line)}.lu-t input[type=text]{width:74px;min-height:44px;border:1px solid var(--line);border-radius:10px;text-align:center;font-size:17px;background:#fff}.lu-t td.w input{width:150px}.lu-t input.odd{background:#FFF0B8;border-color:#C79A16}.lu-t input[aria-invalid=true]{border:2px solid var(--bad,#B3261E)}.lu-t select{min-height:44px;width:104px;padding-inline:3px;font-weight:500;font-size:16px;border:1px solid var(--line);border-radius:10px;background:#fff}.lu-t label{display:flex;gap:8px;align-items:center;font-weight:600;min-height:44px}.lu-t label input{width:20px;height:20px}.lu-t small{display:block;font-weight:400;color:var(--muted);font-size:14px}.lu-t tr.off td,.lu-t tr.off small{opacity:.6}
 @media print{#print-area .sbp{font-size:16pt}#print-area .sbp h1{font-size:28pt;margin:0}#print-area .sbp .pm{font-size:14pt;margin:4pt 0 14pt}#print-area .sbp h2{font-size:16pt;margin:14pt 0 2pt}#print-area .sbp p{margin:2pt 0}#print-area .sbp .pr{padding:6pt 0}#print-area .sbp .pr bdi{font-weight:700}}
 @media (max-width:1023px){.bottomnav{grid-template-columns:repeat(5,minmax(0,1fr))}.bottomnav a{margin:0 2px}}
 </style>
@@ -996,5 +1001,6 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 <script src="insights.js"></script>
 <script src="finance.js"></script>
 <script src="shabbat.js"></script>
+<script src="luach.js"></script>
 </body>
 </html>
