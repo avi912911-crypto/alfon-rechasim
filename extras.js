@@ -41,14 +41,14 @@
     } else {
       const nm = k === 's' ? `גבאי ${r.name}` : r.name;
       L.push(`N:${vEsc(nm)};;;;`, `FN:${vEsc(nm)}`, `ORG:${vEsc(r.name)}`);
-      tel(k === 's' ? r.gabbai_phone : r.phone, 'WORK');
+      tel(k === 's' ? r.gabbai_phone : r.phone, 'WORK'); if (k === 'b') tel(r.phone2, 'WORK');
       adr(r.address);
       if (k === 'b' && safeUrl(r.web)) L.push(`URL:${r.web}`);
     }
     L.push('NOTE:מתוך אלפון רכסים', 'END:VCARD');
     return L.join('\r\n');
   }
-  const phonesOf = (k, r) => k === 'f' ? [r.home, r.m1, r.m2].filter(dig) : [k === 's' ? r.gabbai_phone : r.phone].filter(dig);
+  const phonesOf = (k, r) => k === 'f' ? [r.home, r.m1, r.m2].filter(dig) : [k === 's' ? r.gabbai_phone : r.phone, k === 'b' ? r.phone2 : ''].filter(dig);
   function saveContact(k, r) {
     const blob = new Blob([vcard(k, r)], { type: 'text/vcard;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

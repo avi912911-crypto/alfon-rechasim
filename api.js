@@ -199,6 +199,9 @@
       async famReqAdd(rows) { let n = 0; for (let i = 0; i < rows.length; i += 200) n += (await ok(sb.from('family_requests').upsert(rows.slice(i, i + 200), { onConflict: 'source,ext_id', ignoreDuplicates: true }).select('id'))).length; return n; },
       famReqApprove: (id, fam, groups) => rpc('family_request_approve', { p_id: id, p_family: fam, p_groups: groups }),
       // שלב 15: מונה ומיילים
+      // שלב 24: זמני שבת וחול, והודעות לתושבים
+      shulTimes: () => rpc('public_shul_times'),
+      messages: () => rpc('public_messages'),
       siteHit: k => rpc('site_hit', { p_kind: k }),
       siteStats: () => rpc('admin_site_stats'),
       mailGet: () => rpc('admin_mail_get'),
@@ -338,6 +341,8 @@
       async gmachim() { return wait(D.gmachim.filter(g => g.status === 'approved').map(g => ({ ...g, phone: g.show_phone ? g.phone : '' })), 80); },
       async synagogues() { return wait(D.synagogues.filter(s => s.status === 'approved').map(s => ({ ...s, image_url: s.image_path, gabbai_name: s.show_gabbai ? s.gabbai_name : '', gabbai_phone: s.show_gabbai ? s.gabbai_phone : '' })), 80); },
       async numbers() { return wait(D.numbers, 50); },
+      async shulTimes() { return wait(D.shulTimes.filter(r => r.status === 'approved').map(({ raw, unclear, ...r }) => r), 80); },
+      async messages() { return wait(D.messages.slice().sort((a, b) => a.created_at < b.created_at ? 1 : -1), 80); },
       async submitRow(t, row) { const r = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', created_at: now(), updated_at: now() }, row); D[TBL[t]].unshift(r); return wait(r, 300); },
       async myRows(t) { return wait(me.real ? D[TBL[t]].filter(r => r.owner_id === 'me') : [], 80); },
       async adminList(t) { return wait(D[TBL[t]].map(r => r.image_path !== undefined ? { ...r, image_url: r.image_path } : r), 80); },
@@ -359,8 +364,8 @@
           hero: D.hero.map(h => ({ ...h, url: h.path }))
         }, 200);
       },
-      async adminInsert(t, row) { const r = Object.assign({ id: uid(), created_at: now() }, row); D[TBL[t]].unshift(r); log(t + ':insert', r.name || r.last_name || ''); return wait(r); },
-      async adminUpdate(t, id, patch) { const r = D[TBL[t]].find(x => x.id === id); Object.assign(r, patch); if (t === 'cancel_requests') r.id_number = ''; log(t + ':update', r.name || (r.last_name ? r.last_name + ', ' + r.first_name : '')); return wait(r); },
+      async adminInsert(t, row) { const r = Object.assign({ id: uid(), created_at: now() }, row); if (t === 'shul_times') { r.updated_at = now(); oneTime(r); } D[TBL[t]].unshift(r); log(t + ':insert', r.name || r.last_name || ''); return wait(r); },
+      async adminUpdate(t, id, patch) { const r = D[TBL[t]].find(x => x.id === id); Object.assign(r, patch); if (t === 'shul_times') { r.updated_at = now(); oneTime(r); } if (t === 'cancel_requests') r.id_number = ''; log(t + ':update', r.name || (r.last_name ? r.last_name + ', ' + r.first_name : '')); return wait(r); },
       async adminDelete(t, id, key) { D[TBL[t]] = D[TBL[t]].filter(x => x[key || 'id'] !== id); log(t + ':delete', id); return wait(true); },
       async saveSettings(data) { D.settings = data; log('settings:update', ''); return wait(true); },
       async addAdmin(email) { D.admins.push({ user_id: uid(), email: email.toLowerCase() }); log('admins:insert', email); return wait(true); },
@@ -375,7 +380,8 @@
       async logAction(a, t) { log(a, t); return wait(true, 50); },
       async removeMedia() {}
     };
-    const TBL = { families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs', shop_orders: 'shopOrders', cancel_requests: 'cancels', coupons: 'coupons' };
+    const oneTime = r => { if (r.status === 'approved') D.shulTimes.forEach(x => { if (x !== r && x.id !== r.id && x.status === 'approved' && x.shul_id === r.shul_id && x.kind === r.kind && x.day === r.day) x.status = 'replaced'; }); };
+    const TBL = { shul_times: 'shulTimes', site_messages: 'messages', families: 'families', businesses: 'businesses', print_orders: 'orders', ads: 'ads', hero_images: 'hero', subscriptions: 'subs', admins: 'admins', gmachim: 'gmachim', synagogues: 'synagogues', important_numbers: 'numbers', reports: 'reports', family_requests: 'famreqs', shop_orders: 'shopOrders', cancel_requests: 'cancels', coupons: 'coupons' };
     return api;
   }
 
@@ -448,7 +454,7 @@
       ],
       subs: [], admins: [{ user_id: 'adm1', email: 'admin@demo' }],
       // מצב דמו בלבד: רשימות ריקות. לא ממציאים גמ"חים, בתי כנסת או מספרי טלפון
-      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [], coupons: [],
+      gmachim: [], synagogues: [], numbers: [], reports: [], famreqs: [], favs: [], shopOrders: [], cancels: [], coupons: [], shulTimes: [], messages: [],
       log: [{ id: 'l1', at: new Date(t0 - 36e5).toISOString(), actor_email: 'admin@demo', action: 'families:update', target: 'ברגר, דוד', details: { status: 'approved' } }],
       settings: {
         adSeconds: 8, heroSeconds: 6,

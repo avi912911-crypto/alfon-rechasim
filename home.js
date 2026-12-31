@@ -14,6 +14,7 @@
     phone: '<rect x="13" y="5" width="22" height="38" rx="5" class="dt-f"/><rect x="13" y="5" width="22" height="38" rx="5"/><path d="M21 37h6"/><path d="M40 15a8 8 0 0 1 0 11M44 11a14 14 0 0 1 0 19"/>',
     clock: '<circle cx="24" cy="24" r="17" class="dt-f"/><circle cx="24" cy="24" r="17"/><path d="M24 14v10l7 5"/>',
     bolt: '<circle cx="24" cy="24" r="17" class="dt-f"/><path d="M27 6L13 27h10l-3 15 15-22H25z"/>',
+    candle: '<circle cx="24" cy="14" r="10" class="dt-f"/><path d="M24 6c4 4 5 6 5 9a5 5 0 0 1-10 0c0-3 1-5 5-9z"/><path d="M24 20v4M18 24h12v14H18z"/><path d="M12 42c0-3 4-4 12-4s12 1 12 4z"/>',
     search: '<circle cx="20" cy="20" r="12" class="dt-f"/><circle cx="20" cy="20" r="12"/><path d="M29 29l11 11"/>',
     family: '<path d="M6 22L24 8l18 14v19H6z" class="dt-f"/><path d="M6 22L24 8l18 14"/><path d="M10 19v22h28V19"/><circle cx="19" cy="27" r="3"/><circle cx="29" cy="27" r="3"/><path d="M14 38c0-3 2-5 5-5s5 2 5 5M24 38c0-3 2-5 5-5s5 2 5 5"/>',
     user: '<circle cx="24" cy="24" r="18" class="dt-f"/><circle cx="24" cy="19" r="6"/><path d="M13 36c2-5 6-7 11-7s9 2 11 7"/><circle cx="24" cy="24" r="18"/>',
@@ -21,7 +22,7 @@
   };
   const dt = (k, cls = '') => `<svg class="dt ${cls}" viewBox="0 0 48 48" aria-hidden="true">${DT[k] || DT.search}</svg>`;
   window.dtIcon = dt;
-  const TILE_ICON = { users: 'users', store: 'store', wrench: 'wrench', shul: 'shul', hand: 'hand', phone: 'phone' };
+  const TILE_ICON = { candle: 'candle', users: 'users', store: 'store', wrench: 'wrench', shul: 'shul', hand: 'hand', phone: 'phone' };
 
   /* ---------- הגדרות עמוד הבית ---------- */
   const SECS = [['join', 'הצטרפות משפחות'], ['services', 'עוד שירותים לתושבי רכסים'], ['local', 'עסקים ופרסומים מקומיים']];

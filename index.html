@@ -854,6 +854,45 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 .dh .logo img{height:42px;width:auto}
 @media (max-width:1023px){.top .logo img{height:46px}}
 @media (max-width:360px){.top .logo img{height:40px}}
+.bcard .acts .telb{height:auto;padding-block:6px;text-align:start}.telb b{font-weight:700}.bset{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin:8px 0}.bset label{display:grid;gap:3px}.bset input{min-height:40px;width:100%;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+/* שלב 24: שבת ברכסים והודעות */
+.f textarea{width:100%;border:1px solid var(--line);border-radius:var(--r-btn);background:var(--surface);padding:12px 16px;font-size:17px;line-height:1.5;resize:vertical}
+.f textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 4px var(--selected)}
+.sb{--sb-bg:#FBF6EA;--sb-soft:#FFE7B5;--sb-ic:#8A5A06;--sb-ln:#E8D5A8;--sb-rule:#F3EAD4;background:var(--sb-bg);margin-bottom:-24px;padding-bottom:24px}
+.sb.wk{--sb-bg:#F2F8FC;--sb-soft:#D8EAF7;--sb-ic:#103B70;--sb-ln:#C9DCEB;--sb-rule:#E3ECF4}
+.sb-top{position:relative;height:300px;overflow:hidden;color:#fff;text-align:center;background:linear-gradient(#0A1A40 0%,#1A3566 46%,#B8683A 82%,#F2A552 100%)}
+.sb-top.wk{height:190px;color:var(--primary);background:linear-gradient(#BFE0F6,#EAF5FC 75%)}
+.sb-t{position:relative;z-index:2;padding:22px 16px 0}.sb-t h1{font-size:40px;line-height:1.1;margin:0;color:inherit}.sb-t p{margin:6px 0 0;font-size:17px;color:#F9E3B8}.wk .sb-t p{color:var(--ink)}
+.sb-hills{position:absolute;inset:auto 0 0 0;width:100%;height:96px}.sb-cand{overflow:visible;position:absolute;bottom:20px;left:50%;width:232px;height:174px;margin-left:-116px}
+.sb-st i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.8}
+.sb-fl{transform-box:fill-box;transform-origin:50% 100%;animation:sbf 2.6s ease-in-out infinite}.sb-glow{animation:sbg 2.6s ease-in-out infinite}
+@keyframes sbf{0%,100%{transform:scale(1,1)}30%{transform:scale(.94,1.07) skewX(1.5deg)}65%{transform:scale(1.04,.96) skewX(-1.5deg)}}@keyframes sbg{50%{opacity:.72}}
+@media (prefers-reduced-motion:reduce){.sb-fl,.sb-glow{animation:none}}
+.sb-bd{position:relative;z-index:3;margin-top:-20px;border-radius:24px 24px 0 0;background:var(--sb-bg);padding:18px 16px 28px}.sb-in{max-width:720px;margin:0 auto}
+.sb-seg{display:flex;gap:4px;padding:4px;border-radius:999px;background:#EFE4CC;margin-bottom:10px}.wk .sb-seg{background:#DCE8F2}
+.sb-seg button{flex:1;border:0;background:none;border-radius:999px;min-height:44px;font-weight:600;font-size:16px;color:#5B4A2B;cursor:pointer}.wk .sb-seg button{color:#3D566F}.sb-seg button[aria-pressed="true"],.wk .sb-seg button[aria-pressed="true"]{background:var(--primary);color:#fff}
+.sb-pick{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 12px;scrollbar-width:none}.sb-pick::-webkit-scrollbar{display:none}@media (min-width:768px){.sb-pick{flex-wrap:wrap}}
+.sb-pick button{flex:none;display:flex;align-items:center;gap:7px;min-height:48px;padding:0 14px;border-radius:14px;border:1.5px solid var(--sb-ln);background:#fff;font-weight:600;cursor:pointer}.sb-pick button[aria-pressed="true"]{border-color:#B87A10;background:#FFF1CF}.wk .sb-pick button[aria-pressed="true"]{border-color:var(--primary);background:var(--selected)}
+.sb-pick .i{width:18px;height:18px;color:#B87A10}.sb-pick small{font-weight:400;color:var(--muted);font-size:13px}
+.sb-next{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--primary);color:#fff;border-radius:18px;padding:12px 18px;margin-bottom:16px}.sb-next small{display:block;font-size:14px;color:#C8DBF0}.sb-next b{font:700 19px/1.3 var(--font-head)}.sb-next bdi{font:700 32px/1 var(--font-head);color:#FFC766}
+.sb-line{position:relative}.sb-day{display:flex;gap:12px;position:relative}.sb-day+.sb-day{margin-top:12px}.sb-day:has(+ .sb-day)::before{content:"";position:absolute;right:21px;top:44px;bottom:-12px;width:2px;background:var(--sb-ln)}
+.sb-ico{width:44px;height:44px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--sb-soft,#D8EAF7);color:var(--sb-ic,#103B70);position:relative}.sb-ico.sm{width:40px;height:40px}.sb-ico .i{width:22px;height:22px}
+.sb-box{flex:1;min-width:0;background:#fff;border-radius:18px;padding:12px 16px;box-shadow:0 1px 3px rgba(90,60,10,.1)}.sb-box h3{margin:0;font-size:19px;color:var(--primary)}
+.sb-ln{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--sb-rule)}h3+.sb-ln,.sb-ln.one{border-top:0}.sb-hrs{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}.sb-hr{font:600 18px/1.5 var(--font-head);background:#F1F6FB;color:var(--primary);border-radius:9px;padding:1px 10px}
+.sb-spk{display:flex;gap:12px;align-items:center;margin:8px 0;padding:12px 14px;border-radius:16px;border:1.5px solid #E3B65A;background:linear-gradient(120deg,#FFF3D6,#FFE3AE);color:#3B2703}.sb-spk .i{width:28px;height:28px;color:#8A5A06;flex:none}.sb-spk small{display:block;font-size:14px;font-weight:600;color:#6E4C10}.sb-spk b{font:700 20px/1.3 var(--font-head)}.sb-spk em{display:block;font-style:normal;font-size:15px;color:#5B4214}
+.sb-news{background:#fff;border-radius:18px;padding:14px 16px;margin-top:14px;border-inline-start:5px solid var(--cta)}.sb-news.blue{border-inline-start-color:var(--primary-2)}.sb-news h3{display:flex;gap:8px;align-items:center;margin:0;font-size:18px;color:var(--primary)}.sb-news ul{margin:6px 0 0;padding-inline-start:20px}.sb-news li{margin-top:4px}.sb-news p{margin:8px 0 0}
+.sb-act{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.sb-act .btn{flex:1 1 140px}.sb-ok{display:flex;gap:7px;justify-content:center;align-items:center;font-size:14px;color:var(--muted);margin:14px 0 0}.sb-ok .i{width:17px;height:17px;color:#2C7A4B}.sb-foot{text-align:center;margin-top:18px}
+.sb-days{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:4px 0 16px}.sb-days button{min-height:54px;border-radius:12px;border:1.5px solid #D7E5F1;background:#fff;font-weight:700;font-size:17px;cursor:pointer;padding:4px 0;line-height:1.2}.sb-days small{display:block;font-weight:400;font-size:13px;color:var(--muted)}.sb-days button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:#fff}.sb-days button[aria-pressed="true"] small{color:#D8EAF7}
+.sb-list{display:grid;gap:8px;margin-top:8px}.sb-mn{display:flex;gap:14px;align-items:center;background:#fff;border-radius:14px;padding:11px 14px}.sb-mn>div{flex:1;min-width:0}.sb-mn small{display:block;font-size:14px;color:var(--muted)}.sb-mn .h{font:700 22px/1 var(--font-head);color:var(--primary);min-width:58px}.sb-mn.past{opacity:.72}.sb-my .i{width:20px;height:20px;color:#B87A10}.sb-h2{font-size:20px;color:var(--primary);margin:22px 0 0}
+.mbadge{position:absolute;top:2px;right:calc(50% + 3px);min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:#C2410C;color:#fff;font:700 13px/20px var(--font);text-align:center;box-shadow:0 0 0 2px var(--surface)}
+.bottomnav a,.me-link{position:relative}.me-link .mbadge{top:-8px;right:-6px}
+.sb-msgs{padding-top:24px}.sb-msgs .card{gap:12px}.sb-mhd{display:flex;justify-content:space-between;align-items:center;gap:12px}.sb-mhd h2{margin:0}.sb-cnt,.sb-new{background:#C2410C;color:#fff;border-radius:99px;font-weight:600;font-size:14px;padding:2px 11px}.sb-new{font-size:13px;padding:1px 9px;margin-inline-start:8px}
+.sb-msgs ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}.sb-msgs summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--primary-2)}
+.sb-msg{display:flex;gap:12px;padding:12px;border-radius:14px;background:#F6FAFD}.sb-msg.new{background:#FFF6E3;--sb-soft:#FFE7B5;--sb-ic:#8A5A06}.sb-msg p{margin:2px 0 0}.sb-msg small{display:block;color:var(--muted);font-size:14px;margin-top:4px}.sb-msg small a{display:inline-block;padding:6px 0;font-weight:600;color:var(--primary-2)}
+.sb-rev{margin:0;display:grid;gap:2px}.sb-rev>div{display:flex;justify-content:space-between;gap:12px;padding:5px 8px;border-radius:8px}.sb-rev dt{color:var(--muted)}.sb-rev dd{margin:0;font-weight:600}.sb-rev .q{background:#FFF0B8}.sb-q input,.sb-q textarea{background:#FFF9E0!important;border-color:#C79A16!important}
+.sb-raw{white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bg);border-radius:12px;padding:12px;margin:8px 0 0}.sb-paste{display:grid;gap:12px;background:var(--bg);border-radius:16px;padding:16px}
+@media print{#print-area .sbp{font-size:16pt}#print-area .sbp h1{font-size:28pt;margin:0}#print-area .sbp .pm{font-size:14pt;margin:4pt 0 14pt}#print-area .sbp h2{font-size:16pt;margin:14pt 0 2pt}#print-area .sbp p{margin:2pt 0}#print-area .sbp .pr{padding:6pt 0}#print-area .sbp .pr bdi{font-weight:700}}
+@media (max-width:1023px){.bottomnav{grid-template-columns:repeat(5,minmax(0,1fr))}.bottomnav a{margin:0 2px}}
 </style>
 </head>
 <body>
@@ -905,7 +944,14 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
   <symbol id="i-shul" viewBox="0 0 24 24"><path d="M4 21V10l8-6 8 6v11z"/><path d="M10 21v-5h4v5"/><path d="M12 7.5l1.2 2H10.8z"/><path d="M8 13h.01M16 13h.01"/></symbol>
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M12 5.5C11 3.9 8.5 4.3 8.5 6.2c0 1.4 1.7 2.5 3.5 3.8 1.8-1.3 3.5-2.4 3.5-3.8 0-1.9-2.5-2.3-3.5-.7z"/><path d="M2 15h3l4 3h5a2 2 0 0 0 0-4h-3"/><path d="M5 21h9l7-5a2 2 0 0 0-2.5-3L14 15"/></symbol>
   <symbol id="i-badge" viewBox="0 0 24 24"><path d="M12 2l2.4 1.8 3-.2.9 2.9 2.5 1.7-1 2.8 1 2.8-2.5 1.7-.9 2.9-3-.2L12 22l-2.4-1.8-3 .2-.9-2.9-2.5-1.7 1-2.8-1-2.8 2.5-1.7.9-2.9 3 .2z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></symbol>
-  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-candle" viewBox="0 0 24 24"><path d="M12 3c1.8 2 2.6 3.2 2.6 4.4a2.6 2.6 0 0 1-5.2 0C9.4 6.200 10.200 5 12 3z"/><path d="M9.500 12.500h5V21h-5zM12 10v2.500M7 21h10"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></symbol>
+<symbol id="i-challah" viewBox="0 0 24 24"><path d="M3 15c0-4.500 4-7.500 9-7.500s9 3 9 7.500c0 1.800-1.500 2.800-3 2.800H6c-1.500 0-3-1-3-2.800z"/><path d="M8 8.500c2 2 2.500 5.500 1 9M12 7.500c2 2.500 2.500 6.500 1 10.300M16 8.500c1.800 2.200 2 5.500.8 9"/></symbol>
+<symbol id="i-cup" viewBox="0 0 24 24"><path d="M6.500 4h11c0 5-1.500 8.500-5.500 8.500S6.500 9 6.500 4z"/><path d="M12 12.500V20M8 20.500h8M6.800 7h10.400"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2 2 0 0 0 4 0"/></symbol>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4M8 7.500l4-4 4 4M5 12v8h14v-8"/></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
 </svg>
 
 <div class="offline" id="offline" role="status" hidden>אין חיבור לאינטרנט. התוצאות שמוצגות הן מהטעינה האחרונה.</div>
@@ -913,7 +959,7 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
   <div class="wrap">
     <a class="logo" href="#home" aria-label="אלפון רכסים, מחברים בין התושבים. לעמוד הבית"><img src="logo.png" alt="" width="240" height="73"></a>
     <nav class="mainnav" aria-label="ניווט ראשי">
-      <a href="#home" data-v="home">בית</a><a class="fam-link" href="#families" data-v="families">אלפון משפחות</a><a href="#businesses" data-v="businesses">עסקים</a><a href="#pros" data-v="pros">בעלי מקצוע</a><a href="#shuls" data-v="shuls">בתי כנסת</a><a href="#gmachim" data-v="gmachim">גמ"חים</a><a href="#numbers" data-v="numbers">מספרים חשובים</a>
+      <a href="#home" data-v="home">בית</a><a class="fam-link" href="#families" data-v="families">אלפון משפחות</a><a href="#businesses" data-v="businesses">עסקים</a><a href="#pros" data-v="pros">בעלי מקצוע</a><a href="#shabbat" data-v="shabbat">שבת</a><a href="#shuls" data-v="shuls">בתי כנסת</a><a href="#gmachim" data-v="gmachim">גמ"חים</a><a href="#numbers" data-v="numbers">מספרים חשובים</a>
     </nav>
     <a class="btn primary join-link" href="#register"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg>מצטרפים לאלפון</a>
     <a class="me-link" href="#me" data-v="me"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>האזור שלי</a>
@@ -926,6 +972,7 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 
 <nav class="bottomnav" aria-label="ניווט">
   <a href="#home" data-v="home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>בית</a>
+  <a href="#shabbat" data-v="shabbat"><svg class="i" aria-hidden="true"><use href="#i-candle"/></svg>שבת</a>
   <a class="fam-link" href="#families" data-v="families"><svg class="i" aria-hidden="true"><use href="#i-users"/></svg>משפחות</a>
   <a href="#businesses" data-v="businesses"><svg class="i" aria-hidden="true"><use href="#i-store"/></svg>עסקים</a>
   <a href="#me" data-v="me"><svg class="i" aria-hidden="true"><use href="#i-user"/></svg>האזור שלי</a>
@@ -948,5 +995,6 @@ svg.dt .dt-f{fill:var(--cta);fill-opacity:.32}
 <script src="shop.js"></script>
 <script src="insights.js"></script>
 <script src="finance.js"></script>
+<script src="shabbat.js"></script>
 </body>
 </html>
