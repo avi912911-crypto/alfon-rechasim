@@ -2,6 +2,7 @@
 const api = window.AlfonAPI;
 const CFG = window.ALFON_CONFIG || {};
 const ic = (n, extra = '') => `<svg class="i" ${extra} aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const EXTRA_STREETS = ['חזון איש']; // רחובות קיימים שחסרים במאגר הרשמי
 const STREETS = ['האלה', 'הארז', 'הברוש', 'הגפן', 'הדקל', 'הזית', 'החרוב', 'התאנה', 'השקד', 'הרימון'];
 const CATS = [['pro', 'בעלי מקצוע', 'wrench'], ['food', 'מזון', 'cart'], ['books', 'ספרים ויודאיקה', 'book'], ['pc', 'מחשבים', 'monitor'], ['move', 'הובלות', 'truck'], ['edu', 'חינוך', 'pencil'], ['car', 'רכב', 'car'], ['other', 'שונות', 'store'], ['all', 'כל התחומים', 'grid']];
 const catName = k => (CATS.find(c => c[0] === k) || CATS[7])[1];
@@ -455,8 +456,8 @@ function vRegister() {
   if (r.step === 1) {
     const inp = (id, key, label, extra = '') => `<div class="f"><label for="${id}">${label}</label><input id="${id}" data-bind="${key}" value="${esc(r[key])}" ${extra} aria-describedby="${id}-e" ${e[key] ? 'aria-invalid="true"' : ''}>${err(e[key], id + '-e')}</div>`;
     const streetField = r.manualStreet
-      ? `<div class="f"><label for="r-street">רחוב (הקלדה ידנית)</label><input id="r-street" data-bind="street" value="${esc(r.street)}" aria-describedby="r-street-e" ${e.street ? 'aria-invalid="true"' : ''}>${err(e.street, 'r-street-e')}<button type="button" class="btn ghost sm" data-act="street-list" style="justify-self:start">חזרה לבחירה מהרשימה</button></div>`
-      : `<div class="f"><label for="r-street">רחוב</label><input id="r-street" data-bind="street" list="street-list" value="${esc(r.street)}" autocomplete="off" placeholder="מתחילים להקליד ובוחרים" aria-describedby="r-street-h r-street-e" ${e.street ? 'aria-invalid="true"' : ''}><datalist id="street-list">${S.streets.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist><span class="hint" id="r-street-h">${esc(S.streets.status)}</span>${err(e.street, 'r-street-e')}<button type="button" class="btn ghost sm" data-act="street-manual" style="justify-self:start">הרחוב לא ברשימה? הקלדה ידנית</button></div>`;
+      ? `<div class="f"><label for="r-street">רחוב (הקלדה ידנית)</label><input id="r-street" data-bind="street" maxlength="60" value="${esc(r.street)}" aria-describedby="r-street-e" ${e.street ? 'aria-invalid="true"' : ''}>${err(e.street, 'r-street-e')}<button type="button" class="btn ghost sm" data-act="street-list" style="justify-self:start">חזרה לבחירה מהרשימה</button></div>`
+      : `<div class="f"><label for="r-street">רחוב</label><input id="r-street" data-bind="street" list="street-list" value="${esc(r.street)}" autocomplete="off" maxlength="60" placeholder="מתחילים להקליד" aria-describedby="r-street-h r-street-e" ${e.street ? 'aria-invalid="true"' : ''}><datalist id="street-list">${S.streets.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist><span class="hint" id="r-street-h">${esc(S.streets.status)}</span>${err(e.street, 'r-street-e')}<button type="button" class="btn ghost sm" data-act="street-manual" style="justify-self:start">הרחוב לא ברשימה? הקלדה ידנית</button></div>`;
     b = `<h2>פרטי המשפחה</h2>
     <div class="two">${inp('r-last', 'last', 'שם משפחה', 'maxlength="40"')}${inp('r-first', 'first', 'שם פרטי', 'maxlength="40"')}</div>
     <div class="two">${streetField}<div class="f"><label for="r-num">מספר בית</label><input id="r-num" data-bind="num" inputmode="numeric" maxlength="10" value="${esc(r.num)}"></div></div>
@@ -493,8 +494,7 @@ function validateReg() {
   const r = S.reg, er = {};
   if (!r.last.trim()) er.last = 'צריך למלא שם משפחה';
   if (!r.first.trim()) er.first = 'צריך למלא שם פרטי';
-  if (!r.street.trim()) er.street = 'צריך לבחור רחוב';
-  else if (!r.manualStreet && S.streets.src === 'official' && !S.streets.list.includes(r.street.trim())) er.street = 'הרחוב לא נמצא ברשימה הרשמית. אפשר לבחור מהרשימה או ללחוץ "הקלדה ידנית"';
+  if (!r.street.trim()) er.street = 'צריך למלא רחוב';
   const mf = S.my.family, noPhones = r.editId && mf && !['home', 'm1', 'm2'].some(k => mf[k] && !delP(mf, k)); // מי שמחק את כל המספרים יכול לערוך בלי מספר
   if (!noPhones && ![r.home, r.m1, r.m2].some(x => dig(x).length >= 9)) er.phones = 'צריך למלא לפחות טלפון אחד מלא: בית או פלאפון';
   ['home', 'm1', 'm2', 'fax'].forEach(k => { if (r[k] && dig(r[k]).length < 9) er[k] = 'המספר לא מלא'; });
@@ -748,6 +748,7 @@ function vAdmin() {
     <p class="small muted" style="margin-top:24px"><button type="button" class="btn ghost sm" data-act="adm-refresh">${ic('clock')}רענון נתונים</button> <button type="button" class="btn ghost sm" data-act="logout">יציאה</button></p></div>`;
 }
 const stChip = s => ({ pending: `<span class="status wait">${ic('clock')}ממתין</span>`, approved: `<span class="status ok">${ic('check')}מאושר</span>`, rejected: `<span class="status bad">${ic('x')}נדחה</span>`, paused: `<span class="status wait">${ic('clock')}מושהה</span>`, new: `<span class="status wait">${ic('clock')}חדשה</span>`, paid: `<span class="status ok">${ic('check')}שולמה</span>`, sent: `<span class="status ok">${ic('truck')}נשלחה</span>`, cancelled: `<span class="status bad">${ic('x')}בוטלה</span>` }[s] || '');
+const oddStreet = f => f.street && S.streets.src === 'official' && !S.streets.list.includes(f.street.trim()) ? `<div class="small">${ic('alert', 'style="width:14px;height:14px;vertical-align:-2px"')} הרחוב לא מופיע ברשימה. כדאי לבדוק את הכתיב לפני האישור.</div>` : '';
 const famLine = f => [`${f.street} ${f.house_num}`.trim(), f.m1 || f.home].filter(Boolean).map(esc).join(' · ');
 const delBtn = (key, label = 'מחיקה') => A().confirm === key ? `<button type="button" class="btn danger sm" data-del="${esc(key)}">לחצו שוב למחיקה</button>` : `<button type="button" class="btn sm" data-askdel="${esc(key)}">${label}</button>`;
 const delReqs = d => d.families.filter(f => f.del_at || (f.del_fields || []).length);
@@ -760,7 +761,7 @@ const delCard = (d, f) => {
 function admRequests(d, pendF, pendB) {
   const extra = delReqs(d).map(f => delCard(d, f)).join('') + (window.ADM_X ? window.ADM_X.requests(d) : ''), top = window.ADM_X && window.ADM_X.requestsTop ? window.ADM_X.requestsTop(d) : '';
   if (!pendF.length && !pendB.length && !extra) return top && d.famreqs.some(r => r.status === 'pending') ? top : top + `<div class="empty">${ic('check')}<b>אין בקשות שממתינות</b><span class="muted">משפחות, עסקים, גמ"חים ובתי כנסת חדשים יופיעו כאן לאישור.</span></div>`;
-  return top + `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div>${mailLine(d, f)}<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
+  return top + `<div style="display:grid;gap:12px">${extra}${pendF.map(f => `<div class="req"><div class="hd"><b>משפחת ${esc(f.last_name)}, ${esc(f.first_name)}</b><span class="status wait">${ic('clock')}משפחה · ממתין</span></div><div class="small muted">${famLine(f)} · ${esc(fmtTime(f.updated_at || f.created_at))}</div>${oddStreet(f)}${mailLine(d, f)}<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-fstatus="approved" data-id="${f.id}">אישור</button><button type="button" class="btn sm" data-fstatus="rejected" data-id="${f.id}">דחייה</button><button type="button" class="btn ghost sm" data-fedit="${f.id}">צפייה ועריכה</button></div></div>`).join('')}
   ${pendB.map(b => `<div class="req"><div class="hd"><b>${esc(b.name)}</b><span class="status wait">${ic('clock')}עסק · ${b.plan === 'promoted' ? 'מקודם' : 'בסיסי'}</span></div><div class="small muted">${esc(catName(b.cat))} · ${esc(b.phone)}${b.address ? ' · ' + esc(b.address) : ''} · ${esc(fmtTime(b.created_at))}</div><div class="small">${esc(b.descr)}</div><div class="small muted">לפני אישור, ודאו שהתשלום ביופיי התקבל.</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-bstatus="approved" data-id="${b.id}">אישור</button><button type="button" class="btn sm" data-bstatus="rejected" data-id="${b.id}">דחייה</button></div></div>`).join('')}</div>`;
 }
 // שלב 6: מייל הכניסה והסכמה לעדכונים. גלוי למנהלים בלבד
@@ -1241,11 +1242,11 @@ async function loadStreets() {
   try {
     const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
     const j = await (await fetch(url, { signal: ctl.signal })).json();
-    const list = [...new Set(j.result.records.filter(r => String(r['שם_ישוב']).trim() === 'רכסים').map(r => String(r['שם_רחוב']).trim()).filter(n => n && n !== 'רכסים'))].sort((a, b) => a.localeCompare(b, 'he'));
-    if (!list.length) throw new Error('empty');
-    S.streets = { list, src: 'official', status: `${list.length} רחובות מהמאגר הרשמי (הלמ"ס, data.gov.il)` };
+    const list = [...new Set(j.result.records.filter(r => String(r['שם_ישוב']).trim() === 'רכסים').map(r => String(r['שם_רחוב']).trim()).filter(n => n && n !== 'רכסים').concat(EXTRA_STREETS))].sort((a, b) => a.localeCompare(b, 'he'));
+    if (list.length <= EXTRA_STREETS.length) throw new Error('empty');
+    S.streets = { list, src: 'official', status: `${list.length} רחובות ברשימה. הרחוב לא מופיע? כותבים את השם וממשיכים.` };
   } catch (_) {
-    S.streets = { list: STREETS.slice(), src: 'local', status: 'המאגר הרשמי לא זמין כרגע. מוצגת רשימה חלקית, ואפשר גם להקליד ידנית.' };
+    S.streets = { list: STREETS.concat(EXTRA_STREETS), src: 'local', status: 'מוצגת רשימה חלקית. הרחוב לא מופיע? כותבים את השם וממשיכים.' };
   }
   if (S.view === 'register' && S.reg.step === 1 && !S.reg.manualStreet) {
     const dl = document.getElementById('street-list'), h = document.getElementById('r-street-h');
