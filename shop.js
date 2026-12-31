@@ -61,12 +61,14 @@
     const cards = [
       visible('biz') || visible('promo') ? `<section class="card pcard"><h2>רישום עסק</h2><p class="muted">לעסקים שרוצים שתושבי רכסים ימצאו אותם.</p>${visible('biz') ? priceBig('biz', 'כרטיס רגיל') : ''}${visible('promo') ? priceBig('promo', 'נראות מוגברת') : ''}
         <ul class="benefits">${li('store', 'כרטיס רגיל: שם, תחום, תיאור, טלפון וכתובת')}${li('star', 'נראות מוגברת: גם כרטיס מודגש, לוגו ומיקום בולט')}${li('clock', `עלייה לאתר: ${val(item('biz').supply, 'תוך כמה זמן מעלים')}, אחרי אישור מנהל`)}${li('check', 'תשלום אחד, בלי חידוש אוטומטי')}</ul>${cta(visible('biz') ? 'biz' : 'promo', '#business', 'לרישום העסק')}</section>` : '',
+      `<section class="card pcard"><h2>בעלי מקצוע</h2><p class="muted">לחשמלאים, אינסטלטורים, טכנאים וכל מי שנותן שירות.</p><div class="pbig"><span class="small muted">כרטיס רגיל</span><span><b>בחינם</b></span></div>${visible('promo') ? priceBig('promo', 'נראות מוגברת, למי שרוצה') : ''}
+        <ul class="benefits">${li('wrench', 'הופעה בעמוד בעלי המקצוע ובחיפוש')}${li('phone', 'כרטיס עם מקצוע, אזור שירות וחיוג בלחיצה')}${li('check', 'הכרטיס הרגיל בלי תשלום, גם בהמשך')}</ul><a class="btn primary block" href="#add-pro">להצטרפות בחינם</a></section>`,
       visible('ad') ? `<section class="card pcard"><h2>פרסומת באתר</h2><p class="muted">לעסקים שרוצים להופיע במקום בולט בעמודי האלפון.</p>${priceBig('ad')}
         <ul class="benefits">${li('eye', 'תמונת פרסומת שלכם בשטחי הפרסום באתר')}${li('clock', `עלייה לאתר: ${val(item('ad').supply, 'תוך כמה זמן מעלים')}, אחרי אישור מנהל`)}${li('check', 'תשלום אחד, בלי חידוש אוטומטי')}</ul>${mail() ? `<a class="btn primary block" href="mailto:${esc(mail())}?subject=${encodeURIComponent('פרסומת באלפון רכסים')}">להזמנת פרסומת במייל</a>` : ''}</section>` : '',
       visible('print') ? `<section class="card pcard"><h2>אלפון מודפס</h2><p class="muted">למי שרוצה את האלפון ליד הטלפון בבית.</p>${priceBig('print')}
         <ul class="benefits">${li('book', 'המשפחות שהסכימו להופיע בהדפסה')}${li('store', 'מדריך עסקים ובעלי מקצוע')}${li('truck', `אספקה: ${val(item('print').supply, 'מתי שולחים')}`)}${li('check', 'עד 5 עותקים בהזמנה')}</ul>${cta('print', '#print-request', 'להזמנת עותק')}</section>` : ''
     ].filter(Boolean);
-    return `<div class="wrap page"><div class="page-head"><h1>מחירים</h1><p class="muted" style="margin:0">החיפוש לפי שם וההרשמה של משפחות לאלפון נשארים בחינם.</p></div>${draft()}
+    return `<div class="wrap page"><div class="page-head"><h1>מחירים</h1><p class="muted" style="margin:0">החיפוש לפי שם, ההרשמה של משפחות והכרטיס הרגיל של בעלי מקצוע הם בחינם.</p></div>${draft()}
       ${isOpen() && S.me.adminUser && notReady().length ? `<div style="margin-bottom:24px">${readyHtml(S.settings)}<p class="small muted">רק מנהלים רואים את ההודעה הזו.</p></div>` : ''}
       ${cards.length ? `<div class="pgrid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))">${cards.join('')}</div>` : `<div class="empty">${ic('clock')}<b>המוצרים יעלו למכירה בקרוב.</b></div>`}
       <section class="card" style="margin-top:24px;gap:8px"><p style="margin:0">${vatLine()} ${validLine()}</p><p style="margin:0">התשלום בכרטיס אשראי, בדף מאובטח של חברת התשלומים. פרטי האשראי לא נשמרים באלפון.</p>
@@ -87,11 +89,12 @@
       <b>מי המוכר</b>${sellerHtml()}
       <b>מה אפשר לקנות</b><ul>
         <li>רישום עסק, רגיל או בנראות מוגברת: ${per(item('biz').months)}. עלייה לאתר: ${val(item('biz').supply, 'תוך כמה זמן מעלים')}. עסק עולה רק אחרי אישור מנהל. אם לא נאשר אותו, נחזיר את כל התשלום.</li>
+        <li>בעלי מקצוע: הכרטיס הרגיל בחינם. נראות מוגברת היא בתשלום, למי שרוצה, ובאותו מחיר ובאותה תקופה כמו לעסק. בסוף התקופה הכרטיס נשאר באתר ככרטיס רגיל, בחינם.</li>
         <li>פרסומת באתר: תמונה בשטחי הפרסום, ${per(item('ad').months)}. גם פרסומת עולה רק אחרי אישור מנהל, ואם לא נאשר אותה, נחזיר את כל התשלום.</li>
         <li>אלפון מודפס: עותק לשימוש אישי, במשלוח לכתובת שמסרתם. ${val(item('print').supply, 'מתי שולחים')}</li></ul>
       <b>מחיר ותשלום</b>${priceList()}<p>המחירים מופיעים גם בעמוד <a href="#prices">המחירים</a>. ${vatLine()} ${validLine()} משלמים פעם אחת בכרטיס אשראי, בדף מאובטח של חברת התשלומים. פרטי האשראי לא נשמרים באלפון.</p>
       <b>קוד קופון</b><p>מי שקיבל מאיתנו קוד קופון יכול להקליד אותו ברישום העסק, לפני השליחה. המחיר אחרי ההנחה מוצג לפני האישור. ההנחה חלה על רכישה אחת, אפשר להשתמש בקוד אחד בכל רכישה, ורק כל עוד הוא בתוקף. אם מבטלים, ההחזר ודמי הביטול מחושבים לפי הסכום ששולם בפועל.</p>
-      <b>בלי חידוש אוטומטי</b><p>רישום עסק או פרסומת מסתיימים בסוף התקופה ששולמה. לא נחייב אתכם שוב בלי רכישה חדשה שלכם. לפני סוף התקופה של רישום עסק נשלח תזכורת במייל, ואפשר לחדש באזור האישי. עסק שלא חודש יורד מהאתר, וחוזר אחרי חידוש. חידוש לפני הסוף מוסיף זמן על הימים שנשארו.</p>
+      <b>בלי חידוש אוטומטי</b><p>רישום עסק או פרסומת מסתיימים בסוף התקופה ששולמה. לא נחייב אתכם שוב בלי רכישה חדשה שלכם. לפני סוף התקופה של רישום עסק נשלח תזכורת במייל, ואפשר לחדש באזור האישי. עסק שלא חודש יורד מהאתר, וחוזר אחרי חידוש. בעל מקצוע שלא חידש נראות מוגברת נשאר באתר ככרטיס רגיל. חידוש לפני הסוף מוסיף זמן על הימים שנשארו.</p>
       <b>אישור העסקה</b><p>אחרי שהתשלום מתקבל, נשלח אליכם מייל עם פרטי העסקה והדרכים לבטל אותה.</p>
       <b>ביטול רישום עסק או פרסומת</b><ul>
         <li>אפשר לבטל תוך 14 ימים מיום העסקה או מיום קבלת מייל האישור, לפי המאוחר, גם אם כבר התחלתם להשתמש.</li>
@@ -102,7 +105,7 @@
       <b>אזרח ותיק, אדם עם מוגבלות או עולה חדש</b><p>אם הרכישה כללה שיחה איתנו, גם בהודעות, אפשר לבטל תוך 4 חודשים, לפי התנאים שבחוק. ייתכן שנבקש תעודה מתאימה.</p>
       <b>איך מבטלים</b>${waysHtml()}
       <p>תנאים אלה לא גורעים מזכויות שהחוק נותן לכם.</p>
-      <p class="small muted">עודכן ב-28.12.2026</p></div></div>`;
+      <p class="small muted">עודכן ב-31.12.2026</p></div></div>`;
   }
 
   /* ---------- ביטול עסקה ---------- */
@@ -159,7 +162,8 @@
   const isoToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
   const daysTo = d => Math.round((new Date(d) - new Date(isoToday())) / 864e5);
   const kindOf = b => b.plan === 'promoted' ? 'promo' : 'biz';
-  const renewable = b => window.shopHyp() && b.status === 'approved' && !!b.paid_until && daysTo(b.paid_until) <= 10 && item(kindOf(b)).price > 0;
+  const isFree = b => b.cat === 'pro' && b.plan !== 'promoted';
+  const renewable = b => !isFree(b) && window.shopHyp() && b.status === 'approved' && !!b.paid_until && daysTo(b.paid_until) <= 10 && item(kindOf(b)).price > 0;
   // חידוש: רכישה פתוחה באותו מחיר משמשת שוב, כדי שלא יצטברו רכישות
   async function renewGo(id) {
     const b = myB.find(x => x.id === id); if (!b || payBusy) return; payBusy = true;
@@ -171,17 +175,17 @@
   }
   function bizCards() {
     if (!myB.length) return '';
-    return `<section class="card" aria-labelledby="mb-t"><h2 id="mb-t">העסקים שלי</h2><div class="tbl">${myB.map(b => {
-      const d = b.paid_until ? daysTo(b.paid_until) : null, over = d !== null && d < 0, k = kindOf(b);
-      const st = b.status === 'pending' ? ['wait', 'clock', 'ממתין לאישור מנהל'] : b.status === 'rejected' ? ['bad', 'x', 'לא אושר'] : b.status !== 'approved' ? ['wait', 'clock', 'מושהה'] : over ? ['bad', 'alert', 'הסתיים, לא מוצג באתר'] : d !== null && d <= 10 ? ['wait', 'clock', d === 0 ? 'מסתיים היום' : d === 1 ? 'מסתיים מחר' : `מסתיים בעוד ${d} ימים`] : ['ok', 'check', 'מוצג באתר'];
-      return `<div class="trow"><div><b>${esc(b.name)}</b><div class="small muted">${KIND[k]}${b.paid_until ? ` · ${over ? 'היה בתוקף' : 'בתוקף'} עד ${esc(fmtDate(b.paid_until))}` : ''}</div></div><span class="status ${st[0]}">${ic(st[1])}${st[2]}</span><div class="tacts">${renewable(b) ? `<button type="button" class="btn primary sm" data-sh-act="renew" data-id="${esc(b.id)}">${ic('lock')}חידוש ב-${nis(item(k).price)} ${per(item(k).months)}</button>` : ''}</div></div>`;
+    return `<section class="card" aria-labelledby="mb-t"><h2 id="mb-t">${myB.every(b => b.cat === 'pro') ? 'הכרטיס המקצועי שלי' : 'העסקים שלי'}</h2><div class="tbl">${myB.map(b => {
+      const pro = b.cat === 'pro', d = b.paid_until && !isFree(b) ? daysTo(b.paid_until) : null, over = d !== null && d < 0, k = kindOf(b);
+      const st = b.status === 'pending' ? ['wait', 'clock', 'ממתין לאישור מנהל'] : b.status === 'rejected' ? ['bad', 'x', 'לא אושר'] : b.status !== 'approved' ? ['wait', 'clock', 'מושהה'] : over ? (pro ? ['ok', 'check', 'מוצג ככרטיס רגיל'] : ['bad', 'alert', 'הסתיים, לא מוצג באתר']) : d !== null && d <= 10 ? ['wait', 'clock', d === 0 ? 'מסתיים היום' : d === 1 ? 'מסתיים מחר' : `מסתיים בעוד ${d} ימים`] : ['ok', 'check', 'מוצג באתר'];
+      return `<div class="trow"><div><b>${esc(b.name)}</b><div class="small muted">${isFree(b) ? 'בעל מקצוע, בחינם' : pro ? 'בעל מקצוע, נראות מוגברת' : KIND[k]}${d !== null ? ` · ${over ? 'היה בתוקף' : 'בתוקף'} עד ${esc(fmtDate(b.paid_until))}` : ''}</div></div><span class="status ${st[0]}">${ic(st[1])}${st[2]}</span><div class="tacts">${renewable(b) ? `<button type="button" class="btn primary sm" data-sh-act="renew" data-id="${esc(b.id)}">${ic('lock')}חידוש ב-${nis(item(k).price)} ${per(item(k).months)}</button>` : ''}</div></div>`;
     }).join('')}</div>${myB.some(renewable) ? '<p class="small muted" style="margin:0">תשלום אחד, בלי חידוש אוטומטי. הלחיצה על חידוש היא אישור של <a href="#terms">תנאי הרכישה והביטול</a>. הימים שנשארו לא הולכים לאיבוד.</p>' : ''}</section>`;
   }
   VIEWS.me = () => {
     if (!S.me.real) return me0();
     const who = S.me.userId || S.me.email;
     if (myO === null || myFor !== who) { myO = []; if (myFor !== who) myB = []; myFor = who; Promise.all([api.myOrders(), api.myBusinesses()]).then(([o, b]) => { if (myFor !== who) return; myO = o || []; myB = b || []; if ((myO.length || myB.length) && S.view === 'me') render(); }).catch(() => { }); }
-    const l = !window.shopHyp() ? [] : myO.filter(o => o.status === 'new' && +o.amount > 0 && Date.now() - new Date(o.created_at) < FRESH && !myB.some(b => b.id === o.ref && renewable(b)));
+    const l = !window.shopHyp() ? [] : myO.filter(o => o.status === 'new' && +o.amount > 0 && Date.now() - new Date(o.created_at) < FRESH && !myB.some(b => b.id === o.ref && (renewable(b) || isFree(b))));
     const bz = bizCards();
     return (l.length || bz ? `<div class="wrap page" style="max-width:820px;padding-bottom:0;display:grid;gap:24px">${l.length ? `<section class="card" aria-labelledby="po-t"><h2 id="po-t">ממתין לתשלום</h2><div class="tbl">${l.map(o => `<div class="trow"><div><b>${esc(o.name)}</b><div class="small muted">${esc(KIND[o.kind] || '')} · ${nis(o.amount)} · ${esc(fmtDate(o.created_at))}</div></div><span></span><div class="tacts"><button type="button" class="btn primary sm" data-sh-act="pay" data-id="${esc(o.id)}">${ic('lock')}לתשלום</button></div></div>`).join('')}</div><p class="small muted" style="margin:0">כבר שילמתם? האישור יכול להתעכב כמה דקות. אם הוא לא הגיע, כתבו לנו לפני שמשלמים שוב.</p></section>` : ''}${bz}</div>` : '') + me0();
   };
@@ -224,7 +228,7 @@
     return `<div style="display:grid;gap:24px"><section class="card"><h2>בקשות ביטול (${c.filter(x => x.status === 'new').length} ממתינות)</h2>
       <p class="muted" style="margin:0">מחזירים את הכסף באתר של חברת התשלומים, תוך 14 ימים מהבקשה. אחר כך מסמנים כאן שטופל. הסימון שולח מייל לקונה ומוחק את מספר הזהות.</p>
       <div class="tbl">${c.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b><div class="small muted">${esc(CK[x.kind] || '')} · ${esc(x.phone)} · <bdi>${esc(x.email)}</bdi>${x.id_number ? ` · זהות ${esc(x.id_number)}` : ''} · ${esc(fmtTime(x.created_at))}</div>${x.note ? `<p style="margin:6px 0 0">${esc(x.note)}</p>` : ''}</div>${x.status === 'new' ? `<span class="status wait">${ic('clock')}להחזיר עד ${esc(fmtDate(new Date(x.created_at).getTime() + 14 * 864e5))}</span>` : `<span class="status ok">${ic('check')}טופל</span>`}<div class="tacts">${x.status === 'new' ? askBtn('cancel:' + x.id, 'cancel-done', x.id, 'סימון שטופל', 'הכסף הוחזר, לסמן') : ''}</div></div>`).join('') || '<p class="muted">אין בקשות ביטול.</p>'}</div></section>
-      <section class="card"><h2>רכישות של עסקים (${o.length})</h2><p class="muted" style="margin:0">${hyp() ? 'תשלום שהושלם באתר מאושר כאן לבד. אם רכישה נשארה "חדשה" והתשלום מופיע בחברת התשלומים, מאשרים ידנית.' : 'בודקים שהתשלום הגיע לחברת התשלומים, ואז מאשרים כאן.'} האישור שולח לקונה מייל עם פרטי העסקה. את כרטיס העסק מאשרים בלשונית "עסקים".</p>
+      <section class="card"><h2>רכישות של עסקים (${o.length})</h2><p class="muted" style="margin:0">${hyp() ? 'תשלום שהושלם באתר מאושר כאן לבד. אם רכישה נשארה "חדשה" והתשלום מופיע בחברת התשלומים, מאשרים ידנית.' : 'בודקים שהתשלום הגיע לחברת התשלומים, ואז מאשרים כאן.'} האישור שולח לקונה מייל עם פרטי העסקה. את כרטיס העסק מאשרים בלשונית "עסקים". בעלי מקצוע בכרטיס רגיל לא משלמים ולא מופיעים כאן.</p>
       <div class="tbl">${o.map(x => `<div class="trow biz"><div><b>${esc(x.name)}</b> · ${esc(KIND[x.kind] || '')} · ${nis(x.amount)}${x.coupon ? ` <span class="small muted">במקום ${nis(x.full_amount)}, קופון <bdi>${esc(x.coupon)}</bdi></span>` : ''}<div class="small muted">${esc(x.phone)} · <bdi>${esc(x.email)}</bdi> · ${esc(fmtTime(x.created_at))}${x.until ? ` · בתוקף עד ${esc(fmtDate(x.until))}` : ''}</div></div>${stChip(x.status)}<div class="tacts">${x.status === 'new' ? askBtn('pay:' + x.id, 'paid', x.id, 'התשלום התקבל', 'כן, התקבל', 'primary') : ''}${x.status !== 'cancelled' ? askBtn('stop:' + x.id, 'stop', x.id, 'ביטול', 'לבטל את הרכישה') : ''}</div></div>`).join('') || '<p class="muted">עוד אין רכישות.</p>'}</div></section></div>`;
   }
   let payChk = null;

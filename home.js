@@ -65,7 +65,7 @@
       modOn('pros') && `<button type="button" class="pill" data-hact="pro-em">${ic('alert')}שירות דחוף</button>`
     ].filter(Boolean).join('');
     const add = [
-      ['#business', 'רישום עסק'], modOn('gmachim') && ['#add-gmach', 'הוספת גמ"ח'], modOn('shuls') && ['#add-shul', 'הוספת בית כנסת'],
+      ['#business', 'רישום עסק'], ['#add-pro', 'הצטרפות בעל מקצוע'], modOn('gmachim') && ['#add-gmach', 'הוספת גמ"ח'], modOn('shuls') && ['#add-shul', 'הוספת בית כנסת'],
       S.settings.printReq && S.settings.printReq.enabled && ['#print-request', 'הזמנת אלפון מודפס']
     ].filter(Boolean).map(([a, l]) => `<a href="${a}">${l}</a>`).join('');
     return `<section class="section" aria-labelledby="h-serv"><h2 id="h-serv" class="h-sec">עוד שירותים לתושבי רכסים</h2><p class="muted sec-sub">כל מה שצריך, קרוב לבית.</p>
@@ -85,7 +85,7 @@
     return `<section class="section" aria-labelledby="h-local"><div class="section-head"><h2 id="h-local" class="h-sec">עסקים ופרסומים מקומיים</h2><a class="btn ghost sm" href="#businesses">לכל העסקים</a></div>
       <div class="lbiz">${list.map(b => {
         const img = b.logo_url ? `<img src="${esc(b.logo_url)}" alt="" loading="lazy">` : `<span ${tint(b.cat)} class="lb-ph"><span>${esc((b.name || '?')[0])}</span></span>`;
-        return `<article class="lcard"><a class="lb-img" href="#businesses" tabindex="-1" aria-hidden="true">${img}</a><div class="lb-txt"><b>${esc(b.name)}</b><span>${esc(b.trade || b.role || catName(b.cat))}</span>${b.sponsored ? '<span class="spb">ממומן</span>' : ''}</div>${b.phone ? `<a class="call" href="tel:${dig(b.phone)}" aria-label="חיוג אל ${esc(b.name)}">${ic('phone')}</a>` : ''}</article>`;
+        return `<article class="lcard"><a class="lb-img" href="${isPro(b) && modOn('pros') ? '#pros' : '#businesses'}" tabindex="-1" aria-hidden="true">${img}</a><div class="lb-txt"><b>${esc(b.name)}</b><span>${esc(b.trade || b.role || catName(b.cat))}</span>${b.sponsored ? '<span class="spb">ממומן</span>' : ''}</div>${b.phone ? `<a class="call" href="tel:${dig(b.phone)}" aria-label="חיוג אל ${esc(b.name)}">${ic('phone')}</a>` : ''}</article>`;
       }).join('')}</div></section>`;
   }
 
