@@ -132,7 +132,8 @@
       payStart: id => rpc('pay_start', { p_order: id }),
       payVerify: q => rpc('pay_verify', { p_query: q }),
       payCheck: () => rpc('pay_check'),
-      async myOrders() { const s = await session(); if (!s || s.user.is_anonymous) return []; return ok(sb.from('shop_orders').select('id,kind,name,amount,status,created_at').eq('user_id', s.user.id).order('created_at', { ascending: false }).limit(20)); },
+      myBusinesses: () => api.myRows('businesses'),
+      async myOrders() { const s = await session(); if (!s || s.user.is_anonymous) return []; return ok(sb.from('shop_orders').select('id,kind,name,amount,status,created_at,ref').eq('user_id', s.user.id).order('created_at', { ascending: false }).limit(20)); },
       couponCheck: (code, kind) => rpc('coupon_check', { p_code: code, p_kind: kind }),
       cancelRequest: row => ok(sb.from('cancel_requests').insert(row)),
 
@@ -269,7 +270,7 @@
         const a = D.families.filter(f => f.status === 'approved');
         return wait({ total: a.length, letters: [...new Set(a.map(f => f.last_name[0]))] }, 50);
       },
-      async businesses() { return wait(D.businesses.filter(b => b.status === 'approved').sort((a, b) => (b.sponsored - a.sponsored) || a.name.localeCompare(b.name, 'he')).map(b => ({ ...b, logo_url: b.logo_path })), 100); },
+      async businesses() { return wait(D.businesses.filter(b => b.status === 'approved' && (!b.paid_until || b.paid_until >= new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }))).sort((a, b) => (b.sponsored - a.sponsored) || a.name.localeCompare(b.name, 'he')).map(b => ({ ...b, logo_url: b.logo_path })), 100); },
       async settings() { return wait(D.settings, 50); },
       async ads() { return wait(D.ads.filter(a => a.active).map(a => ({ ...a, image_url: a.image_path })), 50); },
       async hero() { return wait(D.hero.map(h => ({ ...h, url: h.path })), 50); },
@@ -314,7 +315,7 @@
       async upload(file) { return fileUrl(file); },
       async uid() { return 'demo'; },
       async submitBusiness(row, logo) {
-        const b = Object.assign({ id: uid(), status: 'pending', sponsored: false, created_at: now(), logo_path: logo ? await fileUrl(logo) : '' }, row);
+        const b = Object.assign({ id: uid(), owner_id: 'me', status: 'pending', sponsored: false, created_at: now(), logo_path: logo ? await fileUrl(logo) : '' }, row);
         D.businesses.unshift(b);
         return wait(b, 400);
       },
@@ -325,6 +326,7 @@
       async payVerify(q) { return wait(/Sign=demo/.test(q) ? { state: 'ok', amount: +(/Amount=([\d.]+)/.exec(q) || [0, 0])[1], until: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10) } : { state: (/Sign=(\w+)/.exec(q) || [0, 'bad'])[1] }, 300); },
       async payCheck() { return wait(D.payCheck || { ok: false, why: 'missing', missing: ['hyp_masof', 'hyp_key', 'hyp_passp'] }, 200); },
       async myOrders() { return wait(me.real ? D.shopOrders : [], 80); },
+      async myBusinesses() { return wait(me.real ? D.businesses.filter(b => b.owner_id === 'me') : [], 80); },
       async couponCheck(code, kind) {
         const k = code.replace(/[\s-]/g, '').toUpperCase(), c = D.coupons.find(x => x.code === k), s = D.settings, full = parseFloat(kind === 'biz' ? s.bizPrice : (s.shop || {}).promoPrice) || 0, used = D.shopOrders.filter(o => o.coupon === k && o.status !== 'cancelled').length;
         const why = !c || !c.active ? 'bad' : c.until && c.until < now().slice(0, 10) ? 'ended' : c.applies !== 'all' && c.applies !== kind ? 'kind' : c.max_uses && used >= c.max_uses ? 'used' : '';

@@ -1,7 +1,7 @@
 /* אלפון רכסים, שלב 11: מחירים, תנאי רכישה וביטול עסקה.
    כל עוד הפרטים חסרים או שהמכירה סגורה, המבקרים לא רואים כלום. מנהלים רואים טיוטה עם סימון של מה שחסר. */
 (() => {
-  const TERMS_VERSION = '2026-12-28';
+  const TERMS_VERSION = '2026-12-31';
   const sh = () => S.settings.shop || {};
   const num = v => { const m = String(v == null ? '' : v).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? +m[0] : 0; };
   const nis = n => `${Number(n).toLocaleString('he-IL', { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 })} ₪`;
@@ -91,7 +91,7 @@
         <li>אלפון מודפס: עותק לשימוש אישי, במשלוח לכתובת שמסרתם. ${val(item('print').supply, 'מתי שולחים')}</li></ul>
       <b>מחיר ותשלום</b>${priceList()}<p>המחירים מופיעים גם בעמוד <a href="#prices">המחירים</a>. ${vatLine()} ${validLine()} משלמים פעם אחת בכרטיס אשראי, בדף מאובטח של חברת התשלומים. פרטי האשראי לא נשמרים באלפון.</p>
       <b>קוד קופון</b><p>מי שקיבל מאיתנו קוד קופון יכול להקליד אותו ברישום העסק, לפני השליחה. המחיר אחרי ההנחה מוצג לפני האישור. ההנחה חלה על רכישה אחת, אפשר להשתמש בקוד אחד בכל רכישה, ורק כל עוד הוא בתוקף. אם מבטלים, ההחזר ודמי הביטול מחושבים לפי הסכום ששולם בפועל.</p>
-      <b>בלי חידוש אוטומטי</b><p>רישום עסק או פרסומת מסתיימים בסוף התקופה ששולמה. לא נחייב אתכם שוב בלי רכישה חדשה שלכם.</p>
+      <b>בלי חידוש אוטומטי</b><p>רישום עסק או פרסומת מסתיימים בסוף התקופה ששולמה. לא נחייב אתכם שוב בלי רכישה חדשה שלכם. לפני סוף התקופה של רישום עסק נשלח תזכורת במייל, ואפשר לחדש באזור האישי. עסק שלא חודש יורד מהאתר, וחוזר אחרי חידוש. חידוש לפני הסוף מוסיף זמן על הימים שנשארו.</p>
       <b>אישור העסקה</b><p>אחרי שהתשלום מתקבל, נשלח אליכם מייל עם פרטי העסקה והדרכים לבטל אותה.</p>
       <b>ביטול רישום עסק או פרסומת</b><ul>
         <li>אפשר לבטל תוך 14 ימים מיום העסקה או מיום קבלת מייל האישור, לפי המאוחר, גם אם כבר התחלתם להשתמש.</li>
@@ -142,7 +142,7 @@
   const home0 = VIEWS.home;
   VIEWS.home = () => home0() + (after() ? `<div class="wrap"><section class="card cancel-strip" aria-label="ביטול עסקה"><div><h2>קניתם באתר ורוצים לבטל?</h2><p>שולחים שם ומספר זהות באחת הדרכים: בטופס, במייל ${mail() ? `<a href="mailto:${esc(mail())}"><bdi dir="ltr">${esc(mail())}</bdi></a>` : miss('מייל')}, בטלפון ${sh().phone ? `<a href="tel:${esc(dig(sh().phone))}"><bdi>${esc(sh().phone)}</bdi></a>` : miss('טלפון')} או בדואר רשום אל ${val(sh().address, 'כתובת')}.</p></div><a class="btn" href="#cancel">ביטול עסקה</a></section></div>` : '');
   /* ---------- תשלום בדף של חברת הסליקה ---------- */
-  let payBusy = false, myO = null, myFor = '';
+  let payBusy = false, myO = null, myB = [], myFor = '';
   async function payGo(id) {
     if (payBusy) return; payBusy = true; toast('פותחים את דף התשלום…');
     try {
@@ -155,13 +155,35 @@
   // ביציאה מהאזור האישי הרשימה נשכחת, כדי שבכניסה הבאה תיטען מחדש
   window.addEventListener('hashchange', () => { if (location.hash !== '#me') myO = null; });
   // תשלום שהתחיל ולא הושלם מחכה באזור האישי
-  const me0 = VIEWS.me;
+  const me0 = VIEWS.me, FRESH = 6.5 * 864e5;
+  const isoToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' });
+  const daysTo = d => Math.round((new Date(d) - new Date(isoToday())) / 864e5);
+  const kindOf = b => b.plan === 'promoted' ? 'promo' : 'biz';
+  const renewable = b => window.shopHyp() && b.status === 'approved' && !!b.paid_until && daysTo(b.paid_until) <= 10 && item(kindOf(b)).price > 0;
+  // חידוש: רכישה פתוחה באותו מחיר משמשת שוב, כדי שלא יצטברו רכישות
+  async function renewGo(id) {
+    const b = myB.find(x => x.id === id); if (!b || payBusy) return; payBusy = true;
+    try {
+      const k = kindOf(b), o = (myO || []).find(x => x.ref === id && x.status === 'new' && x.kind === k && +x.amount === item(k).price && Date.now() - new Date(x.created_at) < FRESH);
+      const oid = o ? o.id : (await api.shopOrder({ kind: k, name: b.name, phone: b.phone, ref: id, terms_version: TERMS_VERSION })).id;
+      payBusy = false; await payGo(oid);
+    } catch (e) { payBusy = false; fail(e); }
+  }
+  function bizCards() {
+    if (!myB.length) return '';
+    return `<section class="card" aria-labelledby="mb-t"><h2 id="mb-t">העסקים שלי</h2><div class="tbl">${myB.map(b => {
+      const d = b.paid_until ? daysTo(b.paid_until) : null, over = d !== null && d < 0, k = kindOf(b);
+      const st = b.status === 'pending' ? ['wait', 'clock', 'ממתין לאישור מנהל'] : b.status === 'rejected' ? ['bad', 'x', 'לא אושר'] : b.status !== 'approved' ? ['wait', 'clock', 'מושהה'] : over ? ['bad', 'alert', 'הסתיים, לא מוצג באתר'] : d !== null && d <= 10 ? ['wait', 'clock', d === 0 ? 'מסתיים היום' : d === 1 ? 'מסתיים מחר' : `מסתיים בעוד ${d} ימים`] : ['ok', 'check', 'מוצג באתר'];
+      return `<div class="trow"><div><b>${esc(b.name)}</b><div class="small muted">${KIND[k]}${b.paid_until ? ` · ${over ? 'היה בתוקף' : 'בתוקף'} עד ${esc(fmtDate(b.paid_until))}` : ''}</div></div><span class="status ${st[0]}">${ic(st[1])}${st[2]}</span><div class="tacts">${renewable(b) ? `<button type="button" class="btn primary sm" data-sh-act="renew" data-id="${esc(b.id)}">${ic('lock')}חידוש ב-${nis(item(k).price)} ${per(item(k).months)}</button>` : ''}</div></div>`;
+    }).join('')}</div>${myB.some(renewable) ? '<p class="small muted" style="margin:0">תשלום אחד, בלי חידוש אוטומטי. הלחיצה על חידוש היא אישור של <a href="#terms">תנאי הרכישה והביטול</a>. הימים שנשארו לא הולכים לאיבוד.</p>' : ''}</section>`;
+  }
   VIEWS.me = () => {
-    if (!S.me.real || !window.shopHyp()) return me0();
+    if (!S.me.real) return me0();
     const who = S.me.userId || S.me.email;
-    if (myO === null || myFor !== who) { myO = []; myFor = who; api.myOrders().then(r => { myO = r || []; if (myO.length && S.view === 'me') render(); }).catch(() => { }); }
-    const l = myO.filter(o => o.status === 'new' && +o.amount > 0 && Date.now() - new Date(o.created_at) < 6.5 * 864e5);
-    return (l.length ? `<div class="wrap page" style="max-width:820px;padding-bottom:0"><section class="card" aria-labelledby="po-t"><h2 id="po-t">ממתין לתשלום</h2><div class="tbl">${l.map(o => `<div class="trow"><div><b>${esc(o.name)}</b><div class="small muted">${esc(KIND[o.kind] || '')} · ${nis(o.amount)} · ${esc(fmtDate(o.created_at))}</div></div><span></span><div class="tacts"><button type="button" class="btn primary sm" data-sh-act="pay" data-id="${esc(o.id)}">${ic('lock')}לתשלום</button></div></div>`).join('')}</div><p class="small muted" style="margin:0">כבר שילמתם? האישור יכול להתעכב כמה דקות. אם הוא לא הגיע, כתבו לנו לפני שמשלמים שוב.</p></section></div>` : '') + me0();
+    if (myO === null || myFor !== who) { myO = []; if (myFor !== who) myB = []; myFor = who; Promise.all([api.myOrders(), api.myBusinesses()]).then(([o, b]) => { if (myFor !== who) return; myO = o || []; myB = b || []; if ((myO.length || myB.length) && S.view === 'me') render(); }).catch(() => { }); }
+    const l = !window.shopHyp() ? [] : myO.filter(o => o.status === 'new' && +o.amount > 0 && Date.now() - new Date(o.created_at) < FRESH && !myB.some(b => b.id === o.ref && renewable(b)));
+    const bz = bizCards();
+    return (l.length || bz ? `<div class="wrap page" style="max-width:820px;padding-bottom:0;display:grid;gap:24px">${l.length ? `<section class="card" aria-labelledby="po-t"><h2 id="po-t">ממתין לתשלום</h2><div class="tbl">${l.map(o => `<div class="trow"><div><b>${esc(o.name)}</b><div class="small muted">${esc(KIND[o.kind] || '')} · ${nis(o.amount)} · ${esc(fmtDate(o.created_at))}</div></div><span></span><div class="tacts"><button type="button" class="btn primary sm" data-sh-act="pay" data-id="${esc(o.id)}">${ic('lock')}לתשלום</button></div></div>`).join('')}</div><p class="small muted" style="margin:0">כבר שילמתם? האישור יכול להתעכב כמה דקות. אם הוא לא הגיע, כתבו לנו לפני שמשלמים שוב.</p></section>` : ''}${bz}</div>` : '') + me0();
   };
   // חזרה מדף התשלום: הפרטים שבכתובת נבדקים בשרת, ונמחקים מהכתובת
   const PKEY = 'alfon-pay'; let PR = null;
@@ -171,7 +193,7 @@
   async function payDone() {
     if (!PR || PR.run) return; PR.run = true; PR.state = 'busy'; render();
     try { const r = await api.payVerify(PR.q); Object.assign(PR, r); } catch (e) { PR.state = 'retry'; PR.msg = api.friendly(e); }
-    PR.run = false; if (!['retry', 'login'].includes(PR.state)) { try { sessionStorage.removeItem(PKEY); } catch (e) { } myO = null; }
+    PR.run = false; if (!['retry', 'login'].includes(PR.state)) { try { sessionStorage.removeItem(PKEY); } catch (e) { } myO = null; if (PR.state === 'ok') loadPublic(); }
     render(true);
   }
   function vPaid() {
@@ -180,7 +202,7 @@
     if (!PR) return box('תשלום', 'wait', 'clock', 'אין כאן תשלום לבדיקה.', '', me + homeB);
     switch (PR.state) {
       case 'busy': return box('בודקים את התשלום', 'wait', 'clock', 'עוד רגע…', 'לא סוגרים את הדף.', '');
-      case 'ok': return box('התשלום התקבל', 'ok', 'check', `תודה! קיבלנו ${nis(PR.amount || 0)}.`, `${PR.until ? 'הרישום בתוקף עד ' + esc(fmtDate(PR.until)) + '. ' : ''}פרטי העסקה נשלחים אליכם במייל. העסק עולה לאתר אחרי אישור מנהל.`, '<a class="btn primary" href="#businesses">לעסקים</a>' + homeB);
+      case 'ok': return box('התשלום התקבל', 'ok', 'check', `תודה! קיבלנו ${nis(PR.amount || 0)}.`, `${PR.until ? 'הרישום בתוקף עד ' + esc(fmtDate(PR.until)) + '. ' : ''}פרטי העסקה נשלחים אליכם במייל. עסק חדש עולה לאתר אחרי אישור מנהל.`, '<a class="btn primary" href="#businesses">לעסקים</a>' + homeB);
       case 'review': return box('התשלום התקבל', 'wait', 'clock', 'התשלום נרשם, ומנהל צריך לבדוק אותו.', 'לא צריך לשלם שוב. נחזור אליכם.' + ask, homeB);
       case 'failed': return box('התשלום לא הושלם', 'wait', 'alert', 'חברת הסליקה לא אישרה את התשלום.', 'אפשר לנסות שוב מהאזור האישי.' + ask, '<a class="btn primary" href="#me">לאזור שלי</a>' + homeB);
       case 'login': return `<div class="wrap page" style="max-width:560px"><h1 style="font-size:24px">נשאר לאמת את התשלום</h1><p class="muted">נכנסים עם המייל שאיתו נרשמתם, ואנחנו משלימים את הרישום. לא צריך לשלם שוב.</p>${loginBox('כניסה', 'נשלח אליכם קוד למייל.')}</div>`;
@@ -329,6 +351,7 @@
     switch (t.dataset.shAct) {
       case 'cancel': cancel(); return;
       case 'pay': payGo(id); return;
+      case 'renew': renewGo(id); return;
       case 'pay-again': payDone(); return;
       case 'pay-check': payCheck(); return;
       case 'cp-on': cpOn(); return;
@@ -346,6 +369,6 @@
     }
   });
   window.addEventListener('hashchange', () => { if (C.done && location.hash !== '#cancel') C = EMPTY_C(); });
-  document.addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) { C = EMPTY_C(); K = null; myO = null; payChk = null; } }, true);
+  document.addEventListener('click', e => { if (e.target.closest('[data-act="logout"]')) { C = EMPTY_C(); K = null; myO = null; myB = []; payChk = null; } }, true);
   if (['#prices', '#terms', '#cancel', '#paid'].includes(location.hash)) render(true);
 })();
