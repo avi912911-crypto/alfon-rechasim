@@ -40,7 +40,6 @@
   function tileCount(t) {
     const m = M();
     switch (t.href) {
-      case '#families': return S.famTotal || 0;
       case '#businesses': return S.biz.filter(b => !isPro(b)).length;
       case '#pros': return S.biz.filter(isPro).length;
       case '#shuls': return m.sh.length;
@@ -70,7 +69,7 @@
       S.settings.printReq && S.settings.printReq.enabled && ['#print-request', 'הזמנת אלפון מודפס']
     ].filter(Boolean).map(([a, l]) => `<a href="${a}">${l}</a>`).join('');
     return `<section class="section" aria-labelledby="h-serv"><h2 id="h-serv" class="h-sec">עוד שירותים לתושבי רכסים</h2><p class="muted sec-sub">כל מה שצריך, קרוב לבית.</p>
-      <div class="serv">${HOME_TILES.filter(t => t.href !== '#families').map(t => {
+      <div class="serv">${tilesOn().filter(t => t.href !== '#families').map(t => {
         const inner = `<span class="sico">${dt(TILE_ICON[t.i] || 'search')}</span><span class="tl">${t.l}</span>`;
         if (tileSoon(t)) return `<button type="button" class="scard" data-soon="${esc(t.l)}">${inner}<span class="soon-tag">בקרוב</span></button>`;
         const n = h.counts ? tileCount(t) : 0;
@@ -78,6 +77,19 @@
       }).join('')}</div>
       ${pills ? `<div class="serv-pills">${pills}</div>` : ''}<p class="serv-add"><span>רוצים להוסיף?</span>${add}</p></section>`;
   }
+
+  /* ---------- מידע שימושי: שבת, בתי כנסת וכל מה שקשור ---------- */
+  const INFO = [
+    ['זמני שבת', 'candle', 'href="#shabbat"', () => sbOn(), 'שבת תפילות מנחה מעריב שחרית דרשה'],
+    ['בתי כנסת', 'shul', 'href="#shuls" data-shkind="shul"', () => modOn('shuls'), 'בית כנסת תפילות מניינים נוסח'],
+    ['מניין עכשיו', 'clock', 'href="#minyan"', () => modOn('shuls'), 'מניינים תפילה'],
+    ['בתי הוראה', 'family', 'href="#shuls" data-shkind="horaa"', () => modOn('shuls'), 'בית הוראה שאלת רב'],
+    ['מורי צדק', 'user', 'href="#gmachim" data-hgm="tzedek"', () => modOn('gmachim'), 'מורה צדק רב'],
+    ['מספרים חשובים', 'phone', 'href="#numbers"', () => modOn('numbers'), 'טלפון חירום מוקד']
+  ];
+  const infoCards = L => `<div class="serv inf">${L.map(([l, i, a]) => `<a class="scard" ${a}><span class="sico">${dt(i)}</span><span class="tl">${l}</span></a>`).join('')}</div>`;
+  const info = () => { const L = INFO.filter(t => t[3]()); return L.length ? `<section class="section" aria-labelledby="h-info" style="margin-top:0"><h2 id="h-info" class="h-sec">מידע שימושי</h2><p class="muted sec-sub">${sbOn() ? 'שבת, ' : ''}בתי כנסת וכל מה שקשור, במקום אחד.</p>${infoCards(L)}</section>` : ''; };
+  window.infoTiles = nq => { const L = INFO.filter(t => t[3]() && norm(t[0] + ' ' + t[4]).includes(nq)); return { n: L.length, html: L.length ? `<div class="rgroup">${infoCards(L)}</div>` : '' }; };
 
   /* ---------- עסקים מקומיים ---------- */
   function localBiz() {
@@ -101,6 +113,7 @@
 
   window.homeIdle = () => {
     const h = homeCfg(), parts = { join, services: () => services(h), local: localBiz };
+    if (S.homeKind === 'info') return info() + h.order.filter(k => k !== 'services' && shown(h, k)).map(k => parts[k]()).join('');
     return book() + h.order.filter(k => shown(h, k)).map(k => parts[k]()).join('');
   };
 
@@ -140,12 +153,13 @@
   let sugIdx = -1, sugItems = [];
   function buildSug() {
     const q = (S.q || '').trim(), nq = norm(q); if (q.length < 2 || !nq) return [];
-    const k = S.homeKind === 'services' ? 'all' : 'family', m = M(), has = h => norm(h).includes(nq), out = [];
+    const k = S.homeKind, m = M(), has = h => norm(h).includes(nq), out = [];
     if (k === 'family') (S.home.rows || []).slice(0, 4).forEach(f => out.push(['משפחה', `משפחת ${f.last}${f.first ? ', ' + f.first : ''}`, f.last, 'users']));
-    if (k === 'all' || k === 'business') S.biz.filter(b => !isPro(b) && has(b.name)).slice(0, 3).forEach(b => out.push(['עסק', b.name, b.name, 'store']));
-    if ((k === 'all' || k === 'pro') && modOn('pros')) S.biz.filter(b => isPro(b) && (has(b.name) || has(b.trade))).slice(0, 3).forEach(b => out.push(['בעל מקצוע', b.name + (b.trade ? ' · ' + b.trade : ''), b.name, 'wrench']));
-    if ((k === 'all' || k === 'gmach') && modOn('gmachim')) m.gm.filter(g => has(g.name) || has(g.descr)).slice(0, 3).forEach(g => out.push(['גמ"ח', g.name, g.name, 'hand']));
-    if ((k === 'all' || k === 'shul') && modOn('shuls')) m.sh.filter(s => has(s.name) || has(s.hood)).slice(0, 3).forEach(s => out.push(['בית כנסת', s.name, s.name, 'shul']));
+    if (k === 'services') S.biz.filter(b => !isPro(b) && has(b.name)).slice(0, 3).forEach(b => out.push(['עסק', b.name, b.name, 'store']));
+    if (k === 'services' && modOn('pros')) S.biz.filter(b => isPro(b) && (has(b.name) || has(b.trade))).slice(0, 3).forEach(b => out.push(['בעל מקצוע', b.name + (b.trade ? ' · ' + b.trade : ''), b.name, 'wrench']));
+    if (k !== 'family' && modOn('gmachim')) m.gm.filter(g => (k === 'services' || g.cat === 'tzedek') && (has(g.name) || has(g.descr))).slice(0, 3).forEach(g => out.push([g.cat === 'tzedek' ? 'מורה צדק' : 'גמ"ח', g.name, g.name, 'hand']));
+    if (k === 'info' && modOn('numbers')) m.nums.filter(n => has(n.name)).slice(0, 3).forEach(n => out.push(['מספר חשוב', n.name, n.name, 'phone']));
+    if (k === 'info' && modOn('shuls')) m.sh.filter(s => has(s.name) || has(s.hood)).slice(0, 3).forEach(s => out.push([s.kind === 'horaa' ? 'בית הוראה' : 'בית כנסת', s.name, s.name, 'shul']));
     return out.slice(0, 8);
   }
   function paintSug() {
@@ -178,7 +192,8 @@
 
   /* ---------- פעולות ---------- */
   document.addEventListener('click', e => {
-    const b = e.target.closest('[data-hact],[data-hmove],[data-hletter]'); if (!b) return;
+    const b = e.target.closest('[data-hact],[data-hmove],[data-hletter],[data-hgm]'); if (!b) return;
+    if (b.dataset.hgm) { if (window.M2) { window.M2.gmCat = b.dataset.hgm; window.M2.gmQ = ''; } return; }
     if (b.dataset.hletter) { S.q = ''; S.street = ''; S.letter = b.dataset.hletter; go('families'); return; }
     if (b.dataset.hact === 'pro-em') { const m = window.M2; if (m) { m.proEm = true; m.proTrade = 'all'; } go('pros'); }
     if (b.dataset.hact === 'gm-item') { go('gmachim'); setTimeout(() => { const i = document.getElementById('gq'); if (i) i.focus(); }, 60); }

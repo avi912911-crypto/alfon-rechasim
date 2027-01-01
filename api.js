@@ -273,11 +273,11 @@
           if (!short && !seen.has(f.id) && seen.size < max) seen.add(f.id);
           return !short && seen.has(f.id) ? v : { id: v.id, last: v.last, first: v.first, locked: v.locked, held: short ? 'short' : 'quota' };
         });
-        return wait({ total, rows, viewer: k });
+        return wait({ total: Math.min(total, off + rows.length + 1), rows, viewer: k });
       },
       async letters() {
         const a = D.families.filter(f => f.status === 'approved');
-        return wait({ total: a.length, letters: [...new Set(a.map(f => f.last_name[0]))] }, 50);
+        return wait({ letters: [...new Set(a.map(f => f.last_name[0]))] }, 50);
       },
       async businesses() { return wait(D.businesses.filter(b => b.status === 'approved').map(b => ({ ...b, over: !!b.paid_until && b.paid_until < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }) })).filter(b => b.cat === 'pro' || !b.over).map(b => ({ ...b, sponsored: b.sponsored && !b.over })).sort((a, b) => (b.sponsored - a.sponsored) || a.name.localeCompare(b.name, 'he')).map(b => ({ ...b, logo_url: b.logo_path })), 100); },
       async settings() { return wait(D.settings, 50); },

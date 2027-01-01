@@ -222,13 +222,14 @@
   }
 
   /* ================= חיפוש מדף הבית ================= */
-  window.moreResults = (nq, kind = 'all') => {
+  window.moreResults = (nq, kind = 'services') => {
     if (!nq) return { count: 0, html: '' };
-    const g = modOn('gmachim') && (kind === 'all' || kind === 'gmach') ? M.gm.filter(x => matchGm(x, nq)) : [];
-    const s = modOn('shuls') && (kind === 'all' || kind === 'shul') ? M.sh.filter(x => matchSh(x, nq)) : [];
-    const n = modOn('numbers') && kind === 'all' ? M.nums.filter(x => matchNum(x, nq)) : [];
+    const g = modOn('gmachim') ? M.gm.filter(x => (kind === 'services' || (kind === 'info' && isTz(x))) && matchGm(x, nq)) : [];
+    const s = modOn('shuls') && kind === 'info' ? M.sh.filter(x => matchSh(x, nq)) : [];
+    const n = modOn('numbers') && kind === 'info' ? M.nums.filter(x => matchNum(x, nq)) : [];
     const sec = (title, href, arr, fn, wrap) => arr.length ? `<div class="rgroup"><div class="section-head"><h3>${title} <span class="count">${arr.length}</span></h3>${arr.length > 4 ? `<a class="btn ghost sm" href="${href}" ${href === '#shuls' ? `data-shkind="${arr[0].kind || 'shul'}"` : ''}>לכולם</a>` : ''}</div><div class="${wrap}">${arr.slice(0, 4).map(x => fn(x, S.q)).join('')}</div></div>` : '';
-    return { count: g.length + s.length + n.length, html: sec('גמ"חים', '#gmachim', g, gmCard, 'bgrid') + sec('בתי כנסת', '#shuls', s.filter(x => !isHo(x)), shCard, 'bgrid') + sec('בתי הוראה', '#shuls', s.filter(isHo), shCard, 'bgrid') + sec('מספרים חשובים', '#numbers', n, numRow, 'numlist') };
+    const t = kind === 'info' && window.infoTiles ? window.infoTiles(nq) : { n: 0, html: '' };
+    return { count: t.n + g.length + s.length + n.length, html: t.html + sec(kind === 'info' ? 'מורי צדק' : 'גמ"חים', '#gmachim', g, gmCard, 'bgrid') + sec('בתי כנסת', '#shuls', s.filter(x => !isHo(x)), shCard, 'bgrid') + sec('בתי הוראה', '#shuls', s.filter(isHo), shCard, 'bgrid') + sec('מספרים חשובים', '#numbers', n, numRow, 'numlist') };
   };
 
   /* ================= ניהול ================= */
@@ -290,7 +291,7 @@
       const rows = [...(d.gmachim || []).filter(x => x.status === 'pending').map(x => ['gmachim', x]), ...(d.synagogues || []).filter(x => x.status === 'pending').map(x => ['synagogues', x])];
       return rows.map(([t, r]) => `<div class="req"><div class="hd"><b>${esc(r.name)}</b><span class="status wait">${ic('clock')}${tName(t, r)} · ממתין</span></div><div class="small muted">${t === 'gmachim' ? esc(gmName(r.cat)) : esc(shSub(r) || '')}${r.address ? ' · ' + esc(r.address) : ''} · ${esc(fmtTime(r.updated_at || r.created_at))}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary sm" data-mstatus="approved" data-t="${t}" data-id="${r.id}">אישור</button><button type="button" class="btn sm" data-mstatus="rejected" data-t="${t}" data-id="${r.id}">דחייה</button><button type="button" class="btn ghost sm" data-m-act="m-edit" data-t="${t}" data-id="${r.id}">צפייה ועריכה</button></div></div>`).join('');
     },
-    settingsCard: sf => { const m = sf.modules || {}; return `<section class="card"><h2>חלקים באתר</h2><p class="muted" style="margin:0">חלק מוסתר מופיע באתר כ"בקרוב". כדאי להציג רק כשיש בו מספיק מידע.</p>${[['pros', 'בעלי מקצוע'], ['shabbat', 'שבת ברכסים'], ['shuls', 'בתי כנסת'], ['gmachim', 'גמ"חים ושירותים'], ['numbers', 'מספרים חשובים']].map(([k, l]) => `<label class="check"><input type="checkbox" data-sfchk="modules.${k}" ${m[k] !== false ? 'checked' : ''}><span><b>להציג: ${l}</b></span></label>`).join('')}<div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>`; }
+    settingsCard: sf => { const m = sf.modules || {}; return `<section class="card"><h2>חלקים באתר</h2><p class="muted" style="margin:0">חלק מוסתר מופיע באתר כ"בקרוב". לשונית שבת נעלמת לגמרי כשהיא מוסתרת. כדאי להציג רק כשיש מספיק מידע.</p>${[['pros', 'בעלי מקצוע'], ['shabbat', 'שבת ברכסים'], ['shuls', 'בתי כנסת'], ['gmachim', 'גמ"חים ושירותים'], ['numbers', 'מספרים חשובים']].map(([k, l]) => `<label class="check"><input type="checkbox" data-sfchk="modules.${k}" ${m[k] !== false ? 'checked' : ''}><span><b>להציג: ${l}</b></span></label>`).join('')}<div><button type="button" class="btn primary" data-act="save-settings">שמירה</button></div></section>`; }
   };
 
   /* ================= אירועים ================= */

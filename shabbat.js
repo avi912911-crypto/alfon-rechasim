@@ -134,7 +134,7 @@
   }
 
   function vShabbat() {
-    if (!modOn('shabbat')) return `${pageBanner('שבת ברכסים', 'החלק הזה עוד בהכנה.', '')}<div class="wrap"><div class="empty">${ic('clock')}<b>בקרוב באלפון</b><a class="btn" href="#home">לעמוד הבית</a></div></div>`;
+    if (!sbOn()) return !S.setLoaded ? `<div class="wrap page"><div class="list" role="status" aria-busy="true" aria-label="טוען">${'<div class="skel"><i></i><i></i></div>'.repeat(3)}</div></div>` : `${pageBanner('שבת ברכסים', 'החלק הזה עוד בהכנה.', '')}<div class="wrap"><div class="empty">${ic('clock')}<b>בקרוב באלפון</b><a class="btn" href="#home">לעמוד הבית</a></div></div>`;
     const m = mode(), day = dayOf(m), L = shuls().slice().sort((a, b) => (!!rowOf(b.id, m, day) - !!rowOf(a.id, m, day)) || a.name.localeCompare(b.name, 'he')), my = mine(), s = my || L[0];
     const seg = (k, cur, items, lab) => `<div class="sb-seg" role="group" aria-label="${lab}">${items.map(([v, l]) => `<button type="button" id="sb-${k}-${v}" data-sb${k}="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
     const pick = L.length ? `<div class="sb-pick" role="group" aria-label="בחירת בית כנסת">${(my ? [my, ...L.filter(x => x !== my)] : L).map(x => `<button type="button" id="sb-p-${esc(x.id)}" data-sbshul="${esc(x.id)}" aria-pressed="${x === s}">${x === my ? ic('star') : ''}${esc(x.name)}${rowOf(x.id, m, day) ? '' : '<small>לא עודכן</small>'}</button>`).join('')}</div>${my ? '' : '<p class="small muted" style="margin:0 0 12px">בוחרים בית כנסת פעם אחת, והוא ייפתח ראשון גם בפעם הבאה. הבחירה נשמרת רק במכשיר הזה.</p>'}` : '';
@@ -276,6 +276,17 @@
       ${f.raw && f.id ? `<details class="small"><summary>המייל המקורי</summary><p class="sb-raw">${esc(f.raw)}</p></details>` : ''}
       <div class="actions"><button type="button" class="btn" data-sb="cancel">ביטול</button>${f.live ? '' : '<button type="button" class="btn" data-sb="draft">שמירה בלי לפרסם</button>'}<button type="button" class="btn primary" data-sb="publish">${f.live ? 'שמירת התיקון' : 'אישור ופרסום'}</button></div></section>`;
   }
+  // הצגה או הסתרה של לשונית שבת. קוראים את ההגדרות מחדש לפני השמירה, כדי לא לדרוס שינוי אחר
+  const visHtml = () => { const on = modOn('shabbat'); return `<section class="card"><div style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap"><div><h2 style="margin:0">לשונית שבת באתר</h2><p class="muted" style="margin:4px 0 0">${on ? 'התושבים רואים אותה.' : 'מוסתרת מהתושבים. רק מנהלים מחוברים רואים אותה, ואפשר להמשיך להכין זמנים.'}</p></div><span class="status ${on ? 'ok' : 'wait'}">${ic(on ? 'check' : 'lock')}${on ? 'מוצגת' : 'מוסתרת'}</span></div><div><button type="button" class="btn ${on ? '' : 'primary'}" id="sb-vis" data-sbvis="${on ? 0 : 1}">${on ? 'הסתרה מהתושבים' : 'הצגה לתושבים'}</button></div></section>`; };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-sbvis]'); if (!b || b.disabled) return; const on = b.dataset.sbvis === '1'; b.disabled = true;
+    adminDo(async () => {
+      const cur = await api.settings(); if (!cur || !Object.keys(cur).length) throw new Error('settings');
+      const data = Object.assign({}, cur, { modules: Object.assign({}, cur.modules, { shabbat: on }) });
+      await api.saveSettings(data); S.settings = Object.assign({}, S.settings, { modules: data.modules });
+      if (A().setForm) A().setForm.modules = Object.assign({}, A().setForm.modules, { shabbat: on });
+    }, on ? 'לשונית שבת מוצגת לתושבים' : 'לשונית שבת מוסתרת מהתושבים').then(() => render());
+  });
   function admTimes(d) {
     if (H.bd && H.boardHtml) return H.boardHtml(d);
     if (H.f) return formHtml(d);
@@ -283,6 +294,7 @@
     const has = (s, k, x, st) => ST(d).find(r => r.shul_id === s.id && r.kind === k && r.day === x && r.status === st);
     const done = L.filter(s => has(s, 'shabbat', day, 'approved')).length, up = ST(d).filter(r => r.status === 'approved' && r.day >= wk && !(r.kind === 'shabbat' && r.day === day)).sort((a, b) => a.day < b.day ? -1 : 1);
     return `<div style="display:grid;gap:24px;grid-template-columns:minmax(0,1fr)">${H.ready ? `<div class="note ok" role="status">${ic('check')}<div><b>הזמנים פורסמו באתר.</b> רוצים לעדכן את התושבים? ההודעה כבר כתובה.<br><button type="button" class="btn sm" data-sb="ready" style="margin-top:8px">להודעה המוכנה</button></div></div>` : ''}
+      ${visHtml()}
       <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn primary" data-sb="new">${ic('plus')}הוספת זמנים</button><button type="button" class="btn" data-lu="new">${ic('plus')}הכנסת לוח שלם</button></div>
       ${H.inboxHtml ? H.inboxHtml(d) : ''}${P.length ? `<section class="card"><h2>ממתינים לאישור (${P.length})</h2><div style="display:grid;gap:12px">${reviews(d)}</div></section>` : ''}
       <section class="card"><h2>השבת הקרובה, ${esc(heb(day))}</h2><p class="muted" style="margin:0">${L.length ? `${done} מתוך ${L.length} בתי כנסת עודכנו.` : 'עוד אין בתי כנסת מאושרים. מוסיפים אותם בלשונית "בתי כנסת".'}</p>
