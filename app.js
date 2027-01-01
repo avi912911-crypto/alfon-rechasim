@@ -22,9 +22,9 @@ const HOME_TILES = [
   { l: 'מספרים חשובים', i: 'phone', href: '#numbers', mod: 'numbers', c: ['#E3F0FA', '#103B70'] }];
 const modOn = m => !m || ((S.settings.modules || {})[m] !== false);
 const tileSoon = t => !modOn(t.mod) && t.mod !== 'shabbat';
-// לשונית שבת: כשהיא מוסתרת היא נעלמת לגמרי. מנהל מחובר ממשיך לראות אותה. עד שההגדרות נטענות זוכרים את המצב האחרון
+// לשונית שבת: כשהיא מוסתרת היא נעלמת מכל התפריטים, גם למנהלים. מנהל נכנס אליה מלוח הניהול. עד שההגדרות נטענות זוכרים את המצב האחרון
 const SBKEY = 'alfon_sb';
-const sbOn = () => { if (S.setLoaded) return modOn('shabbat') || !!S.me.adminUser; try { return localStorage.getItem(SBKEY) === '1'; } catch (e) { return false; } };
+const sbOn = () => { if (S.setLoaded) return modOn('shabbat'); try { return localStorage.getItem(SBKEY) === '1'; } catch (e) { return false; } };
 const tilesOn = () => HOME_TILES.filter(t => t.mod !== 'shabbat' || sbOn());
 // מועדפים: נשמרים במכשיר, ולמי שמחובר גם בחשבון (extras.js)
 const FKEY = 'alfon_favs';
